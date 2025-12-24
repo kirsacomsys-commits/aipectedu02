@@ -106,7 +106,11 @@ const navigation: NavItem[] = [
   {
     title: "Career Portal",
     icon: Briefcase,
-    href: "/careers",
+    children: [
+      { title: "Job Listings", href: "/career/jobs" },
+      { title: "Resume Builder", href: "/career/resume" },
+      { title: "Career Resources", href: "/career/resources" },
+    ],
   },
   {
     title: "Analytics",
