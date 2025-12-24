@@ -19,6 +19,8 @@ import Assignments from "./pages/lms/Assignments";
 import JobListings from "./pages/career/JobListings";
 import ResumeBuilder from "./pages/career/ResumeBuilder";
 import CareerResources from "./pages/career/CareerResources";
+import StudentProgress from "./pages/StudentProgress";
+import InstructorDashboard from "./pages/InstructorDashboard";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -50,6 +52,8 @@ const App = () => (
               <Route path="/lms/courses" element={<CourseCatalog />} />
               <Route path="/lms/courses/:courseId" element={<LessonViewer />} />
               <Route path="/lms/assignments" element={<Assignments />} />
+              <Route path="/lms/progress" element={<StudentProgress />} />
+              <Route path="/lms/instructor" element={<InstructorDashboard />} />
               <Route path="/lms/*" element={<CourseCatalog />} />
               
               {/* Career Portal Routes */}
