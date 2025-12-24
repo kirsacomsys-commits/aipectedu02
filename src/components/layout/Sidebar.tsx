@@ -73,10 +73,9 @@ const navigation: NavItem[] = [
     icon: BookOpen,
     children: [
       { title: "Course Catalog", href: "/lms/courses" },
-      { title: "Live Classes", href: "/lms/live" },
+      { title: "My Progress", href: "/lms/progress" },
       { title: "Assignments", href: "/lms/assignments" },
-      { title: "Assessments", href: "/lms/assessments" },
-      { title: "Resources", href: "/lms/resources" },
+      { title: "Instructor Dashboard", href: "/lms/instructor" },
     ],
   },
   {
