@@ -76,6 +76,7 @@ const navigation: NavItem[] = [
       { title: "My Progress", href: "/lms/progress" },
       { title: "Assignments", href: "/lms/assignments" },
       { title: "Instructor Dashboard", href: "/lms/instructor" },
+      { title: "Grading", href: "/lms/grading" },
     ],
   },
   {
