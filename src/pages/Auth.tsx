@@ -20,7 +20,7 @@ const signupSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
-  role: z.enum(['admin', 'teacher', 'student', 'parent'])
+  role: z.enum(['teacher', 'student', 'parent'])
 });
 
 const resetPasswordSchema = z.object({
@@ -32,6 +32,7 @@ const resetPasswordSchema = z.object({
 });
 
 type AppRole = 'admin' | 'teacher' | 'student' | 'parent';
+type SignupRole = 'teacher' | 'student' | 'parent';
 
 const roleIcons = {
   admin: ShieldCheck,
@@ -55,7 +56,7 @@ export default function Auth() {
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupFullName, setSignupFullName] = useState('');
-  const [signupRole, setSignupRole] = useState<AppRole>('student');
+  const [signupRole, setSignupRole] = useState<SignupRole>('student');
   
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState('');
@@ -439,26 +440,31 @@ export default function Auth() {
                     />
                     {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
                   </div>
-                  <div className="space-y-2">
-                    <Label>Account Type</Label>
-                    <Select value={signupRole} onValueChange={(value: AppRole) => setSignupRole(value)}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(['student', 'parent', 'teacher', 'admin'] as AppRole[]).map((role) => {
-                          const Icon = roleIcons[role];
-                          return (
-                            <SelectItem key={role} value={role}>
-                              <div className="flex items-center gap-2">
-                                <Icon className="h-4 w-4" />
-                                <span className="capitalize">{role}</span>
-                              </div>
-                            </SelectItem>
-                          );
-                        })}
-                      </SelectContent>
-                    </Select>
+                  <div className="space-y-3">
+                    <Label>I am a...</Label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {(['student', 'teacher', 'parent'] as SignupRole[]).map((role) => {
+                        const Icon = roleIcons[role];
+                        return (
+                          <button
+                            key={role}
+                            type="button"
+                            onClick={() => setSignupRole(role)}
+                            className={`p-4 rounded-lg border-2 transition-all flex flex-col items-center gap-2 ${
+                              signupRole === role
+                                ? 'border-primary bg-primary/10 text-primary'
+                                : 'border-border hover:border-primary/50 text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <Icon className="h-6 w-6" />
+                            <span className="text-sm font-medium capitalize">{role}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center">
+                      Select your role. Admins can promote users later.
+                    </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
