@@ -226,22 +226,43 @@ export default function GradingInterface() {
       })
       .eq('id', gradingSubmission.id);
 
-    setSaving(false);
-
     if (error) {
+      setSaving(false);
       toast({
         title: 'Error',
         description: 'Failed to save grade',
         variant: 'destructive'
       });
-    } else {
-      toast({
-        title: 'Grade Saved',
-        description: 'The submission has been graded successfully.'
-      });
-      setGradingSubmission(null);
-      fetchSubmissions();
+      return;
     }
+
+    // Send email notification to student
+    try {
+      await supabase.functions.invoke('send-notification', {
+        body: {
+          type: 'grade_update',
+          user_id: gradingSubmission.user_id,
+          data: {
+            assignment_title: gradingSubmission.assignment_title,
+            course_title: gradingSubmission.course_title,
+            score,
+            max_score: gradingSubmission.max_score,
+            feedback: gradeFeedback,
+          }
+        }
+      });
+    } catch (notificationError) {
+      console.error('Failed to send notification:', notificationError);
+      // Don't fail the grading just because notification failed
+    }
+
+    setSaving(false);
+    toast({
+      title: 'Grade Saved',
+      description: 'The submission has been graded and the student notified.'
+    });
+    setGradingSubmission(null);
+    fetchSubmissions();
   };
 
   const pendingSubmissions = submissions.filter(s => s.score === null);
