@@ -96,6 +96,56 @@ export type Database = {
           },
         ]
       }
+      attendance_records: {
+        Row: {
+          check_in_method: string
+          check_in_time: string
+          check_out_time: string | null
+          course_id: string | null
+          created_at: string
+          device_info: string | null
+          id: string
+          location: string | null
+          notes: string | null
+          status: string
+          student_id: string
+        }
+        Insert: {
+          check_in_method?: string
+          check_in_time?: string
+          check_out_time?: string | null
+          course_id?: string | null
+          created_at?: string
+          device_info?: string | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          status?: string
+          student_id: string
+        }
+        Update: {
+          check_in_method?: string
+          check_in_time?: string
+          check_out_time?: string | null
+          course_id?: string | null
+          created_at?: string
+          device_info?: string | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_records_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       career_resources: {
         Row: {
           category: string | null
@@ -203,6 +253,39 @@ export type Database = {
           thumbnail_url?: string | null
           title?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      email_notifications: {
+        Row: {
+          content: string | null
+          created_at: string
+          id: string
+          notification_type: string
+          sent_at: string | null
+          status: string | null
+          subject: string
+          user_id: string
+        }
+        Insert: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          notification_type: string
+          sent_at?: string | null
+          status?: string | null
+          subject: string
+          user_id: string
+        }
+        Update: {
+          content?: string | null
+          created_at?: string
+          id?: string
+          notification_type?: string
+          sent_at?: string | null
+          status?: string | null
+          subject?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -450,6 +533,36 @@ export type Database = {
           summary?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      student_parent_links: {
+        Row: {
+          created_at: string
+          id: string
+          linked_at: string | null
+          parent_id: string
+          relationship: string | null
+          status: string | null
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          linked_at?: string | null
+          parent_id: string
+          relationship?: string | null
+          status?: string | null
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          linked_at?: string | null
+          parent_id?: string
+          relationship?: string | null
+          status?: string | null
+          student_id?: string
         }
         Relationships: []
       }
