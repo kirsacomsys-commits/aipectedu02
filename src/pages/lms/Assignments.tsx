@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFileUpload } from '@/hooks/useFileUpload';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { format, isPast, differenceInDays } from 'date-fns';
 import { 
   FileText, Clock, Calendar, CheckCircle2, AlertCircle, 
-  Upload, Loader2, BookOpen, Award 
+  Upload, Loader2, BookOpen, Award, Paperclip, X, Download
 } from 'lucide-react';
 
 interface Assignment {
@@ -45,10 +47,13 @@ export default function Assignments() {
   const [submitting, setSubmitting] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [submissionContent, setSubmissionContent] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { user } = useAuth();
   const { toast } = useToast();
+  const { uploadFile, uploading, getSignedUrl } = useFileUpload();
 
   useEffect(() => {
     if (user) {
@@ -100,9 +105,20 @@ export default function Assignments() {
   };
 
   const handleSubmit = async () => {
-    if (!selectedAssignment || !user || !submissionContent.trim()) return;
+    if (!selectedAssignment || !user || (!submissionContent.trim() && !selectedFile)) return;
 
     setSubmitting(true);
+    
+    let fileUrl: string | null = null;
+    
+    // Upload file if selected
+    if (selectedFile) {
+      fileUrl = await uploadFile(selectedFile, 'assignment-submissions', selectedAssignment.id);
+      if (!fileUrl && selectedFile) {
+        setSubmitting(false);
+        return; // Upload failed, toast already shown
+      }
+    }
     
     const { error } = await supabase
       .from('assignment_submissions')
@@ -110,6 +126,7 @@ export default function Assignments() {
         assignment_id: selectedAssignment.id,
         user_id: user.id,
         content: submissionContent,
+        file_url: fileUrl,
         submitted_at: new Date().toISOString()
       }, { onConflict: 'assignment_id,user_id' });
 
@@ -128,7 +145,31 @@ export default function Assignments() {
       });
       setDialogOpen(false);
       setSubmissionContent('');
+      setSelectedFile(null);
       fetchData();
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Check file size (max 10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: 'File Too Large',
+          description: 'Maximum file size is 10MB.',
+          variant: 'destructive'
+        });
+        return;
+      }
+      setSelectedFile(file);
+    }
+  };
+
+  const handleDownloadFile = async (fileUrl: string) => {
+    const signedUrl = await getSignedUrl('assignment-submissions', fileUrl);
+    if (signedUrl) {
+      window.open(signedUrl, '_blank');
     }
   };
 
@@ -278,16 +319,53 @@ export default function Assignments() {
                               placeholder="Enter your submission here..."
                               value={submissionContent}
                               onChange={(e) => setSubmissionContent(e.target.value)}
-                              className="min-h-[200px]"
+                              className="min-h-[150px]"
                             />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Attach File (optional)</Label>
+                            <div className="flex items-center gap-2">
+                              <Input
+                                ref={fileInputRef}
+                                type="file"
+                                onChange={handleFileSelect}
+                                className="hidden"
+                                accept=".pdf,.doc,.docx,.txt,.zip,.png,.jpg,.jpeg"
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-full justify-start"
+                              >
+                                <Paperclip className="h-4 w-4 mr-2" />
+                                {selectedFile ? selectedFile.name : 'Choose file...'}
+                              </Button>
+                              {selectedFile && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setSelectedFile(null)}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Supported: PDF, DOC, DOCX, TXT, ZIP, PNG, JPG (max 10MB)
+                            </p>
                           </div>
                         </div>
                         <DialogFooter>
-                          <Button variant="outline" onClick={() => setDialogOpen(false)}>
+                          <Button variant="outline" onClick={() => {
+                            setDialogOpen(false);
+                            setSelectedFile(null);
+                          }}>
                             Cancel
                           </Button>
-                          <Button onClick={handleSubmit} disabled={submitting || !submissionContent.trim()}>
-                            {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                          <Button onClick={handleSubmit} disabled={submitting || uploading || (!submissionContent.trim() && !selectedFile)}>
+                            {(submitting || uploading) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                             Submit
                           </Button>
                         </DialogFooter>
@@ -329,12 +407,28 @@ export default function Assignments() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-3">
-                        <div>
-                          <h4 className="text-sm font-medium text-foreground mb-1">Your Submission</h4>
-                          <p className="text-sm text-muted-foreground bg-muted p-3 rounded-lg">
-                            {submission?.content || 'No content'}
-                          </p>
-                        </div>
+                        {submission?.content && (
+                          <div>
+                            <h4 className="text-sm font-medium text-foreground mb-1">Your Submission</h4>
+                            <p className="text-sm text-muted-foreground bg-muted p-3 rounded-lg">
+                              {submission.content}
+                            </p>
+                          </div>
+                        )}
+                        {submission?.file_url && (
+                          <div>
+                            <h4 className="text-sm font-medium text-foreground mb-1">Attached File</h4>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDownloadFile(submission.file_url)}
+                              className="gap-2"
+                            >
+                              <Download className="h-4 w-4" />
+                              Download Attachment
+                            </Button>
+                          </div>
+                        )}
                         {submission?.submitted_at && (
                           <p className="text-xs text-muted-foreground">
                             Submitted on {format(new Date(submission.submitted_at), 'MMM dd, yyyy at hh:mm a')}
