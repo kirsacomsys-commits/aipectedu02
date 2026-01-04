@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Quizzes for {{ course.title }}{% endblock %}
+
+{% block content %}
+<h2>Quizzes for {{ course.title }}</h2>
+{% if current_user.role == 'instructor' and current_user.id == course.instructor_id %}
+    <a href="{{ url_for('quiz.create_quiz', course_id=course.id) }}">Create New Quiz</a>
+{% endif %}
+<div class="quizzes">
+    {% for quiz in quizzes %}
+        <div class="quiz-item">
+            <h3>{{ quiz.title }}</h3>
+            <p>{{ quiz.description }}</p>
+            {% if quiz.time_limit %}
+                <p>Time Limit: {{ quiz.time_limit }} minutes</p>
+            {% endif %}
+            <a href="{{ url_for('quiz.take_quiz', quiz_id=quiz.id) }}">Take Quiz</a>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

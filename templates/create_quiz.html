@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Create Quiz{% endblock %}
+
+{% block content %}
+<h2>Create New Quiz for {{ course.title }}</h2>
+
+<form method="POST" action="{{ url_for('quiz.create_quiz', course_id=course.id) }}">
+    <label for="title">Quiz Title:</label>
+    <input type="text" id="title" name="title" required><br>
+
+    <label for="description">Description:</label>
+    <textarea id="description" name="description"></textarea><br>
+
+    <label for="time_limit">Time Limit (minutes, optional):</label>
+    <input type="number" id="time_limit" name="time_limit"><br>
+
+    <div id="questions">
+        <h3>Questions</h3>
+        <div class="question-form">
+            <label>Question Text:</label>
+            <input type="text" name="questions[0][text]" required><br>
+
+            <label>Question Type:</label>
+            <select name="questions[0][type]" onchange="toggleOptions(0)">
+                <option value="multiple_choice">Multiple Choice</option>
+                <option value="short_answer">Short Answer</option>
+            </select><br>
+
+            <div id="options-0" class="options">
+                <label>Options (comma separated):</label>
+                <input type="text" name="questions[0][options]" placeholder="Option1,Option2,Option3"><br>
+            </div>
+
+            <label>Correct Answer:</label>
+            <input type="text" name="questions[0][correct]" required><br>
+        </div>
+    </div>
+
+    <button type="button" onclick="addQuestion()">Add Question</button>
+    <button type="submit">Create Quiz</button>
+</form>
+
+<script>
+    let questionCount = 1;
+
+    function addQuestion() {
+        const questionsDiv = document.getElementById('questions');
+        const questionForm = document.createElement('div');
+        questionForm.className = 'question-form';
+        questionForm.innerHTML = `
+            <label>Question Text:</label>
+            <input type="text" name="questions[${questionCount}][text]" required><br>
+
+            <label>Question Type:</label>
+            <select name="questions[${questionCount}][type]" onchange="toggleOptions(${questionCount})">
+                <option value="multiple_choice">Multiple Choice</option>
+                <option value="short_answer">Short Answer</option>
+            </select><br>
+
+            <div id="options-${questionCount}" class="options">
+                <label>Options (comma separated):</label>
+                <input type="text" name="questions[${questionCount}][options]" placeholder="Option1,Option2,Option3"><br>
+            </div>
+
+            <label>Correct Answer:</label>
+            <input type="text" name="questions[${questionCount}][correct]" required><br>
+        `;
+        questionsDiv.appendChild(questionForm);
+        questionCount++;
+    }
+
+    function toggleOptions(index) {
+        const type = document.querySelector(`select[name="questions[${index}][type]"]`).value;
+        const optionsDiv = document.getElementById(`options-${index}`);
+        if (type === 'multiple_choice') {
+            optionsDiv.style.display = 'block';
+        } else {
+            optionsDiv.style.display = 'none';
+        }
+    }
+</script>
+{% endblock %}

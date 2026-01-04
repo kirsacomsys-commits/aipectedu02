@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h2>Student Progress Dashboard</h2>
+
+<div class="progress-overview">
+    <h3>Your Enrolled Courses</h3>
+    {% for data in progress_data %}
+        <div class="course-progress">
+            <h4>{{ data.course.title }}</h4>
+            <p>Completion: {{ data.completion }}%</p>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: {{ data.completion }}%"></div>
+            </div>
+            {% if data.grade %}
+                <p>Grade: {{ data.grade }}%</p>
+            {% else %}
+                <p>Grade: Not yet graded</p>
+            {% endif %}
+            <a href="{{ url_for('forum.course_forum', course_id=data.course.id) }}">View Forum</a>
+            <a href="{{ url_for('quiz.course_quizzes', course_id=data.course.id) }}">View Quizzes</a>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
