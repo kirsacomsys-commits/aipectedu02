@@ -103,6 +103,10 @@ const navigation: NavItem[] = [
     icon: GraduationCap,
     children: [
       { title: "Overview", href: "/parents" },
+      { title: "Student Progress", href: "/parents/progress" },
+      { title: "Fee Details", href: "/parents/fees" },
+      { title: "Communication", href: "/parents/communication" },
+      
     ],
   },
   {
