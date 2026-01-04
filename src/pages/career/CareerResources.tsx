@@ -1,302 +1,462 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  Search, FileText, Video, Link2, BookOpen, Lightbulb, 
-  Target, Users, Loader2, ExternalLink 
-} from 'lucide-react';
+  Compass, BookOpen, Video, Users, Target, TrendingUp, 
+  Play, Clock, Star, ChevronRight, Lightbulb, Award,
+  Calendar, ExternalLink, FileText
+} from "lucide-react";
 
-interface Resource {
-  id: string;
-  title: string;
-  description: string;
-  resource_type: string;
-  content: string;
-  external_url: string;
-  category: string;
-}
-
-const resourceTypes = [
-  { value: 'all', label: 'All', icon: BookOpen },
-  { value: 'article', label: 'Articles', icon: FileText },
-  { value: 'video', label: 'Videos', icon: Video },
-  { value: 'guide', label: 'Guides', icon: Target },
-  { value: 'tip', label: 'Tips', icon: Lightbulb }
+const careerPaths = [
+  {
+    title: "Software Engineering",
+    description: "Build applications and systems that power the digital world",
+    salary: "$85,000 - $150,000",
+    growth: "+22%",
+    skills: ["Programming", "Problem Solving", "System Design"],
+    courses: 12,
+    mentors: 5,
+  },
+  {
+    title: "Data Science",
+    description: "Extract insights from data to drive business decisions",
+    salary: "$90,000 - $160,000",
+    growth: "+28%",
+    skills: ["Statistics", "Machine Learning", "Python"],
+    courses: 10,
+    mentors: 4,
+  },
+  {
+    title: "Product Management",
+    description: "Lead product strategy and cross-functional teams",
+    salary: "$100,000 - $180,000",
+    growth: "+18%",
+    skills: ["Strategy", "Communication", "Analytics"],
+    courses: 8,
+    mentors: 6,
+  },
+  {
+    title: "UX Design",
+    description: "Create intuitive and delightful user experiences",
+    salary: "$75,000 - $130,000",
+    growth: "+15%",
+    skills: ["Design Thinking", "Prototyping", "Research"],
+    courses: 9,
+    mentors: 3,
+  },
 ];
 
-const categories = ['All', 'Interview Prep', 'Resume Writing', 'Networking', 'Career Development', 'Industry Insights'];
-
-// Sample resources for demo
-const sampleResources: Resource[] = [
+const resources = [
   {
-    id: '1',
-    title: 'How to Ace Your Technical Interview',
-    description: 'A comprehensive guide to preparing for and excelling in technical interviews at top companies.',
-    resource_type: 'guide',
-    content: '',
-    external_url: '',
-    category: 'Interview Prep'
+    type: "article",
+    title: "How to Ace Your Technical Interview",
+    author: "Sarah Johnson",
+    duration: "8 min read",
+    category: "Interviews",
+    featured: true,
   },
   {
-    id: '2',
-    title: 'Building a Standout Resume',
-    description: 'Learn the key elements that make a resume stand out to recruiters and hiring managers.',
-    resource_type: 'article',
-    content: '',
-    external_url: '',
-    category: 'Resume Writing'
+    type: "video",
+    title: "Building Your Personal Brand on LinkedIn",
+    author: "Mike Chen",
+    duration: "25 min",
+    category: "Networking",
+    featured: true,
   },
   {
-    id: '3',
-    title: 'Networking Strategies for Students',
-    description: 'Effective networking tips specifically designed for students entering the workforce.',
-    resource_type: 'tip',
-    content: '',
-    external_url: '',
-    category: 'Networking'
+    type: "article",
+    title: "Negotiating Your First Job Offer",
+    author: "Emily Davis",
+    duration: "12 min read",
+    category: "Salary",
+    featured: false,
   },
   {
-    id: '4',
-    title: 'Understanding Industry Trends 2024',
-    description: 'Stay ahead with insights into the latest industry trends and job market dynamics.',
-    resource_type: 'article',
-    content: '',
-    external_url: '',
-    category: 'Industry Insights'
+    type: "video",
+    title: "From Bootcamp to Big Tech",
+    author: "Alex Rivera",
+    duration: "45 min",
+    category: "Career Stories",
+    featured: false,
   },
-  {
-    id: '5',
-    title: 'Salary Negotiation Techniques',
-    description: 'Learn how to negotiate your salary confidently and effectively.',
-    resource_type: 'guide',
-    content: '',
-    external_url: '',
-    category: 'Career Development'
-  },
-  {
-    id: '6',
-    title: 'Mock Interview Practice Tips',
-    description: 'Get the most out of your mock interview sessions with these proven strategies.',
-    resource_type: 'tip',
-    content: '',
-    external_url: '',
-    category: 'Interview Prep'
-  }
 ];
 
-export default function CareerResources() {
-  const [resources, setResources] = useState<Resource[]>(sampleResources);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState('all');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+const workshops = [
+  {
+    title: "Resume Review Workshop",
+    date: "Jan 15, 2025",
+    time: "2:00 PM - 4:00 PM",
+    host: "Career Services",
+    spots: 15,
+    registered: 12,
+  },
+  {
+    title: "Mock Interview Practice",
+    date: "Jan 18, 2025",
+    time: "10:00 AM - 12:00 PM",
+    host: "Industry Partners",
+    spots: 20,
+    registered: 18,
+  },
+  {
+    title: "Networking Strategies",
+    date: "Jan 22, 2025",
+    time: "3:00 PM - 5:00 PM",
+    host: "Alumni Association",
+    spots: 25,
+    registered: 10,
+  },
+];
 
-  useEffect(() => {
-    fetchResources();
-  }, []);
-
-  const fetchResources = async () => {
-    setLoading(true);
-    const { data } = await supabase
-      .from('career_resources')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (data && data.length > 0) {
-      setResources(data);
-    }
-    setLoading(false);
-  };
-
-  const getTypeIcon = (type: string) => {
-    const typeConfig = resourceTypes.find(t => t.value === type);
-    return typeConfig?.icon || FileText;
-  };
-
-  const getTypeColor = (type: string) => {
-    const colors: Record<string, string> = {
-      'article': 'bg-primary/20 text-primary border-primary/30',
-      'video': 'bg-destructive/20 text-destructive border-destructive/30',
-      'guide': 'bg-success/20 text-success border-success/30',
-      'tip': 'bg-warning/20 text-warning border-warning/30'
-    };
-    return colors[type] || 'bg-muted text-muted-foreground';
-  };
-
-  const filteredResources = resources.filter(resource => {
-    const matchesSearch = 
-      resource.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      resource.description?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = selectedType === 'all' || resource.resource_type === selectedType;
-    const matchesCategory = selectedCategory === 'All' || resource.category === selectedCategory;
-    return matchesSearch && matchesType && matchesCategory;
-  });
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+export const CareerGuidance = () => {
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Career Resources</h1>
-        <p className="text-muted-foreground mt-1">Guides, tips, and resources to help you succeed in your career</p>
-      </div>
+      <Tabs defaultValue="explore" className="space-y-6">
+        <TabsList className="grid grid-cols-4 w-full max-w-2xl">
+          <TabsTrigger value="explore">
+            <Compass className="h-4 w-4 mr-2" />
+            Explore Careers
+          </TabsTrigger>
+          <TabsTrigger value="resources">
+            <BookOpen className="h-4 w-4 mr-2" />
+            Resources
+          </TabsTrigger>
+          <TabsTrigger value="workshops">
+            <Calendar className="h-4 w-4 mr-2" />
+            Workshops
+          </TabsTrigger>
+          <TabsTrigger value="assessment">
+            <Target className="h-4 w-4 mr-2" />
+            Assessment
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { icon: FileText, label: 'Articles', count: resources.filter(r => r.resource_type === 'article').length },
-          { icon: Video, label: 'Videos', count: resources.filter(r => r.resource_type === 'video').length },
-          { icon: Target, label: 'Guides', count: resources.filter(r => r.resource_type === 'guide').length },
-          { icon: Lightbulb, label: 'Tips', count: resources.filter(r => r.resource_type === 'tip').length }
-        ].map((stat) => (
-          <Card key={stat.label} className="border-border/50">
+        <TabsContent value="explore" className="space-y-6">
+          {/* Career Paths */}
+          <div className="grid md:grid-cols-2 gap-4">
+            {careerPaths.map((path, index) => (
+              <motion.div
+                key={path.title}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card 
+                  className={`cursor-pointer transition-all hover:shadow-md ${
+                    selectedPath === path.title ? 'ring-2 ring-primary' : ''
+                  }`}
+                  onClick={() => setSelectedPath(path.title)}
+                >
+                  <CardContent className="pt-6">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="font-semibold text-lg">{path.title}</h3>
+                          <p className="text-sm text-muted-foreground">{path.description}</p>
+                        </div>
+                        <Badge className="bg-green-500/20 text-green-700 dark:text-green-300">
+                          <TrendingUp className="h-3 w-3 mr-1" />
+                          {path.growth}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-sm">
+                        <span className="font-medium">{path.salary}</span>
+                        <span className="text-muted-foreground">avg. salary</span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {path.skills.map((skill) => (
+                          <Badge key={skill} variant="secondary" className="text-xs">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t">
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                          <span>{path.courses} courses</span>
+                          <span>{path.mentors} mentors</span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Career Quiz CTA */}
+          <Card className="bg-primary/5 border-primary/20">
             <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <stat.icon className="h-5 w-5 text-primary" />
+              <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center">
+                    <Lightbulb className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">Not sure which path is right for you?</h3>
+                    <p className="text-sm text-muted-foreground">Take our career assessment quiz to discover your strengths</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-2xl font-bold text-foreground">{stat.count}</p>
-                  <p className="text-sm text-muted-foreground">{stat.label}</p>
-                </div>
+                <Button>
+                  Take the Quiz
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
               </div>
             </CardContent>
           </Card>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <Card className="border-border/50">
-        <CardContent className="pt-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search resources..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {categories.map(cat => (
-                <Button
-                  key={cat}
-                  variant={selectedCategory === cat ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSelectedCategory(cat)}
-                >
-                  {cat}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Resource Type Tabs */}
-      <Tabs value={selectedType} onValueChange={setSelectedType}>
-        <TabsList className="flex-wrap h-auto gap-1">
-          {resourceTypes.map((type) => (
-            <TabsTrigger key={type.value} value={type.value} className="gap-2">
-              <type.icon className="h-4 w-4" />
-              {type.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        <TabsContent value={selectedType} className="mt-6">
-          {filteredResources.length === 0 ? (
-            <Card className="border-border/50">
-              <CardContent className="flex flex-col items-center justify-center py-16">
-                <BookOpen className="h-16 w-16 text-muted-foreground/50 mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-2">No Resources Found</h3>
-                <p className="text-muted-foreground">Try adjusting your search or filters.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredResources.map((resource) => {
-                const Icon = getTypeIcon(resource.resource_type);
-                return (
-                  <Card 
-                    key={resource.id} 
-                    className="border-border/50 hover:border-primary/30 transition-all duration-300 group cursor-pointer"
-                  >
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
-                          <Icon className="h-5 w-5 text-primary" />
-                        </div>
-                        <Badge variant="outline" className={getTypeColor(resource.resource_type)}>
-                          {resource.resource_type}
-                        </Badge>
-                      </div>
-                      <CardTitle className="text-lg group-hover:text-primary transition-colors line-clamp-2">
-                        {resource.title}
-                      </CardTitle>
-                      <CardDescription className="line-clamp-2">
-                        {resource.description}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center justify-between">
-                        <Badge variant="secondary">{resource.category}</Badge>
-                        {resource.external_url && (
-                          <Button variant="ghost" size="sm" asChild>
-                            <a href={resource.external_url} target="_blank" rel="noopener noreferrer">
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
         </TabsContent>
-      </Tabs>
 
-      {/* Career Tips Section */}
-      <Card className="border-border/50 bg-gradient-to-br from-primary/5 to-accent/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Lightbulb className="h-5 w-5 text-warning" />
-            Quick Career Tips
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              'Always tailor your resume to the specific job posting',
-              'Practice the STAR method for behavioral interviews',
-              'Network actively on LinkedIn and attend industry events',
-              'Keep learning new skills relevant to your field',
-              'Research the company thoroughly before interviews',
-              'Follow up with a thank-you email after interviews'
-            ].map((tip, index) => (
-              <div key={index} className="flex items-start gap-3">
-                <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-xs font-medium text-primary">{index + 1}</span>
-                </div>
-                <p className="text-sm text-muted-foreground">{tip}</p>
-              </div>
+        <TabsContent value="resources" className="space-y-6">
+          {/* Featured Resources */}
+          <div className="grid md:grid-cols-2 gap-4">
+            {resources.filter(r => r.featured).map((resource, index) => (
+              <motion.div
+                key={resource.title}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card className="h-full">
+                  <CardContent className="pt-6">
+                    <div className="space-y-4">
+                      <div className="flex items-start gap-4">
+                        <div className={`h-12 w-12 rounded-lg flex items-center justify-center ${
+                          resource.type === 'video' ? 'bg-red-500/20' : 'bg-blue-500/20'
+                        }`}>
+                          {resource.type === 'video' ? (
+                            <Video className="h-6 w-6 text-red-500" />
+                          ) : (
+                            <FileText className="h-6 w-6 text-blue-500" />
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <Badge variant="outline" className="mb-2">{resource.category}</Badge>
+                          <h3 className="font-semibold">{resource.title}</h3>
+                          <p className="text-sm text-muted-foreground">by {resource.author}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {resource.duration}
+                        </span>
+                        <Button size="sm">
+                          {resource.type === 'video' ? (
+                            <>
+                              <Play className="h-4 w-4 mr-2" />
+                              Watch
+                            </>
+                          ) : (
+                            <>
+                              Read
+                              <ExternalLink className="h-4 w-4 ml-2" />
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+
+          {/* All Resources */}
+          <Card>
+            <CardHeader>
+              <CardTitle>All Resources</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {resources.map((resource, index) => (
+                  <motion.div
+                    key={resource.title}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                    className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      {resource.type === 'video' ? (
+                        <Video className="h-5 w-5 text-red-500" />
+                      ) : (
+                        <FileText className="h-5 w-5 text-blue-500" />
+                      )}
+                      <div>
+                        <p className="font-medium">{resource.title}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {resource.author} • {resource.duration}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">{resource.category}</Badge>
+                  </motion.div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="workshops" className="space-y-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {workshops.map((workshop, index) => (
+              <motion.div
+                key={workshop.title}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card className="h-full">
+                  <CardContent className="pt-6">
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="font-semibold">{workshop.title}</h3>
+                        <p className="text-sm text-muted-foreground">Hosted by {workshop.host}</p>
+                      </div>
+
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span>{workshop.date}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          <span>{workshop.time}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Spots Available</span>
+                          <span className="font-medium">{workshop.spots - workshop.registered} left</span>
+                        </div>
+                        <Progress value={(workshop.registered / workshop.spots) * 100} className="h-2" />
+                      </div>
+
+                      <Button className="w-full">Register Now</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="assessment" className="space-y-6">
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Skills Assessment */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="h-5 w-5" />
+                  Skills Assessment
+                </CardTitle>
+                <CardDescription>
+                  Evaluate your current skills and identify areas for growth
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  {[
+                    { skill: "Technical Skills", score: 75 },
+                    { skill: "Communication", score: 85 },
+                    { skill: "Problem Solving", score: 70 },
+                    { skill: "Leadership", score: 60 },
+                    { skill: "Teamwork", score: 90 },
+                  ].map((item) => (
+                    <div key={item.skill} className="space-y-1">
+                      <div className="flex justify-between text-sm">
+                        <span>{item.skill}</span>
+                        <span className="font-medium">{item.score}%</span>
+                      </div>
+                      <Progress value={item.score} className="h-2" />
+                    </div>
+                  ))}
+                </div>
+                <Button variant="outline" className="w-full">
+                  Retake Assessment
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Personality Type */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  Personality Profile
+                </CardTitle>
+                <CardDescription>
+                  Understand your work style and preferences
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="text-center p-6 bg-muted/50 rounded-lg">
+                  <div className="text-4xl font-bold text-primary mb-2">ENFP</div>
+                  <p className="text-lg font-medium">The Campaigner</p>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Enthusiastic, creative, and sociable. You excel in roles that allow 
+                    you to inspire and connect with others.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-center">
+                  <div className="p-3 bg-muted/30 rounded-lg">
+                    <Award className="h-5 w-5 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-medium">Innovation</p>
+                    <p className="text-xs text-muted-foreground">Top Strength</p>
+                  </div>
+                  <div className="p-3 bg-muted/30 rounded-lg">
+                    <Star className="h-5 w-5 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-medium">Adaptability</p>
+                    <p className="text-xs text-muted-foreground">Key Trait</p>
+                  </div>
+                </div>
+                <Button variant="outline" className="w-full">
+                  View Full Profile
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Career Match */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Top Career Matches</CardTitle>
+              <CardDescription>Based on your skills and personality assessment</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-3 gap-4">
+                {[
+                  { title: "Product Manager", match: 92 },
+                  { title: "UX Designer", match: 88 },
+                  { title: "Marketing Manager", match: 85 },
+                ].map((career, index) => (
+                  <motion.div
+                    key={career.title}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="p-4 border rounded-lg text-center"
+                  >
+                    <div className="text-3xl font-bold text-primary mb-1">{career.match}%</div>
+                    <p className="font-medium">{career.title}</p>
+                    <p className="text-xs text-muted-foreground">Match Score</p>
+                  </motion.div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
-}
+};
