@@ -101,7 +101,9 @@ const navigation: NavItem[] = [
   {
     title: "Parents Portal",
     icon: GraduationCap,
-    href: "/parents",
+    children: [
+      { title: "Overview", href: "/parents" },
+    ],
   },
   {
     title: "Career Portal",
