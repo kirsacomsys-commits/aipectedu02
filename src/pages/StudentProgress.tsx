@@ -6,7 +6,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BookOpen, CheckCircle, Clock, Award, TrendingUp, GraduationCap, FileText } from 'lucide-react';
+import { BookOpen, CheckCircle, Clock, Award, TrendingUp, GraduationCap, FileText, FileQuestion } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface EnrolledCourse {
@@ -55,11 +55,28 @@ interface AssignmentSubmission {
   };
 }
 
+interface QuizAttempt {
+  id: string;
+  quiz_id: string;
+  started_at: string;
+  submitted_at: string | null;
+  score: number | null;
+  status: string;
+  quizzes: {
+    title: string;
+    passing_score: number;
+    courses: {
+      title: string;
+    };
+  };
+}
+
 export default function StudentProgress() {
   const { user } = useAuth();
   const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
   const [lessonProgress, setLessonProgress] = useState<LessonProgress[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<QuizAttempt[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -130,18 +147,44 @@ export default function StudentProgress() {
         )
       `)
       .eq('user_id', user.id);
+    
+    // Fetch quiz attempts
+    const { data: quizData } = await supabase
+      .from('quiz_attempts')
+      .select(`
+        id,
+        quiz_id,
+        started_at,
+        submitted_at,
+        score,
+        status,
+        quizzes (
+          title,
+          passing_score,
+          courses (
+            title
+          )
+        )
+      `)
+      .eq('user_id', user.id)
+      .eq('status', 'completed');
 
     setEnrolledCourses((coursesData as unknown as EnrolledCourse[]) || []);
     setLessonProgress((lessonsData as unknown as LessonProgress[]) || []);
     setSubmissions((submissionsData as unknown as AssignmentSubmission[]) || []);
+    setQuizAttempts((quizData as unknown as QuizAttempt[]) || []);
     setLoading(false);
   };
 
   const completedCourses = enrolledCourses.filter(c => c.completed_at);
   const completedLessons = lessonProgress.filter(l => l.completed);
   const gradedSubmissions = submissions.filter(s => s.score !== null);
+  const passedQuizzes = quizAttempts.filter(q => (q.score || 0) >= (q.quizzes?.passing_score || 70));
   const averageGrade = gradedSubmissions.length > 0
     ? gradedSubmissions.reduce((sum, s) => sum + ((s.score || 0) / (s.assignments?.max_score || 100) * 100), 0) / gradedSubmissions.length
+    : 0;
+  const averageQuizScore = quizAttempts.length > 0
+    ? quizAttempts.reduce((sum, q) => sum + (q.score || 0), 0) / quizAttempts.length
     : 0;
 
   if (loading) {
@@ -218,6 +261,7 @@ export default function StudentProgress() {
         <TabsList>
           <TabsTrigger value="courses">My Courses</TabsTrigger>
           <TabsTrigger value="assignments">Assignments</TabsTrigger>
+          <TabsTrigger value="quizzes">Quizzes</TabsTrigger>
           <TabsTrigger value="achievements">Achievements</TabsTrigger>
         </TabsList>
 
@@ -334,6 +378,62 @@ export default function StudentProgress() {
                         ) : (
                           <Badge variant="outline">Pending</Badge>
                         )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="quizzes" className="space-y-4">
+          {quizAttempts.length === 0 ? (
+            <Card className="border-border/50">
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <FileQuestion className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No quiz attempts yet</h3>
+                <p className="text-muted-foreground">Take quizzes to see your scores here</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-border/50">
+              <CardHeader>
+                <CardTitle>Quiz Results</CardTitle>
+                <CardDescription>
+                  {passedQuizzes.length} of {quizAttempts.length} quizzes passed • Average: {averageQuizScore.toFixed(1)}%
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {quizAttempts.map((attempt) => (
+                    <div 
+                      key={attempt.id} 
+                      className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border border-border/50"
+                    >
+                      <div className="space-y-1">
+                        <p className="font-medium">{attempt.quizzes?.title}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {attempt.quizzes?.courses?.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Completed: {attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleDateString() : 'N/A'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <Badge 
+                          variant={
+                            (attempt.score || 0) >= (attempt.quizzes?.passing_score || 70)
+                              ? 'default' 
+                              : 'destructive'
+                          }
+                          className="text-lg px-3 py-1"
+                        >
+                          {attempt.score}%
+                        </Badge>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Passing: {attempt.quizzes?.passing_score}%
+                        </p>
                       </div>
                     </div>
                   ))}

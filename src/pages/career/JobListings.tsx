@@ -67,7 +67,7 @@ const mockJobs = [
   },
 ];
 
-export const JobListings = () => {
+const JobListings = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [locationFilter, setLocationFilter] = useState("all");
@@ -264,3 +264,5 @@ export const JobListings = () => {
     </div>
   );
 };
+
+export default JobListings;
