@@ -112,7 +112,7 @@ const workshops = [
   },
 ];
 
-export const CareerGuidance = () => {
+const CareerResources = () => {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
 
   return (
@@ -460,3 +460,5 @@ export const CareerGuidance = () => {
     </div>
   );
 };
+
+export default CareerResources;
