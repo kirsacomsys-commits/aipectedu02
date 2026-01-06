@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { 
   MessageSquare, Plus, Pin, CheckCircle, Clock, Send, 
-  ThumbsUp, User, Search, ArrowLeft
+  User, Search, ArrowLeft, Users, Wifi
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -41,6 +41,11 @@ interface Reply {
   author_name?: string;
 }
 
+interface TypingUser {
+  id: string;
+  name: string;
+}
+
 const DiscussionForum = () => {
   const { courseId } = useParams();
   const { user } = useAuth();
@@ -53,6 +58,191 @@ const DiscussionForum = () => {
   const [newDiscussion, setNewDiscussion] = useState({ title: '', content: '' });
   const [newReply, setNewReply] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<number>(0);
+  const [isConnected, setIsConnected] = useState(false);
+  const [userProfile, setUserProfile] = useState<{ full_name: string } | null>(null);
+
+  // Fetch user profile
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('user_id', user.id)
+        .single();
+      setUserProfile(data);
+    };
+    fetchProfile();
+  }, [user]);
+
+  // Real-time presence for typing indicators and online users
+  useEffect(() => {
+    if (!courseId || !user || !userProfile) return;
+
+    const channelName = `forum:${courseId}`;
+    const channel = supabase.channel(channelName);
+
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState();
+        const users = Object.values(state).flat();
+        setOnlineUsers(users.length);
+        
+        // Filter typing users
+        const typing = users
+          .filter((u: any) => u.is_typing && u.user_id !== user.id)
+          .map((u: any) => ({ id: u.user_id, name: u.user_name }));
+        setTypingUsers(typing);
+      })
+      .on('presence', { event: 'join' }, ({ newPresences }) => {
+        console.log('User joined:', newPresences);
+      })
+      .on('presence', { event: 'leave' }, ({ leftPresences }) => {
+        console.log('User left:', leftPresences);
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          setIsConnected(true);
+          await channel.track({
+            user_id: user.id,
+            user_name: userProfile.full_name || 'Anonymous',
+            is_typing: false,
+            online_at: new Date().toISOString(),
+          });
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+      setIsConnected(false);
+    };
+  }, [courseId, user, userProfile]);
+
+  // Real-time subscription for discussions
+  useEffect(() => {
+    if (!courseId) return;
+
+    const channel = supabase
+      .channel('discussions-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'discussions',
+          filter: `course_id=eq.${courseId}`
+        },
+        async (payload) => {
+          console.log('Discussion change:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newDisc = payload.new as Discussion;
+            // Fetch author name
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name')
+              .eq('user_id', newDisc.user_id)
+              .single();
+            
+            setDiscussions(prev => [{
+              ...newDisc,
+              author_name: profile?.full_name || 'Unknown User'
+            }, ...prev]);
+            
+            toast({ title: 'New discussion posted!', description: newDisc.title });
+          } else if (payload.eventType === 'UPDATE') {
+            setDiscussions(prev => prev.map(d => 
+              d.id === payload.new.id ? { ...d, ...payload.new } : d
+            ));
+            // Update selected discussion if viewing it
+            if (selectedDiscussion?.id === payload.new.id) {
+              setSelectedDiscussion(prev => prev ? { ...prev, ...payload.new } : null);
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setDiscussions(prev => prev.filter(d => d.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [courseId, selectedDiscussion?.id, toast]);
+
+  // Real-time subscription for replies
+  useEffect(() => {
+    if (!selectedDiscussion) return;
+
+    const channel = supabase
+      .channel('replies-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'discussion_replies',
+          filter: `discussion_id=eq.${selectedDiscussion.id}`
+        },
+        async (payload) => {
+          console.log('Reply change:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newReplyData = payload.new as Reply;
+            // Fetch author name
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name')
+              .eq('user_id', newReplyData.user_id)
+              .single();
+            
+            setReplies(prev => [...prev, {
+              ...newReplyData,
+              author_name: profile?.full_name || 'Unknown User'
+            }]);
+          } else if (payload.eventType === 'UPDATE') {
+            setReplies(prev => prev.map(r => 
+              r.id === payload.new.id ? { ...r, ...payload.new } : r
+            ));
+          } else if (payload.eventType === 'DELETE') {
+            setReplies(prev => prev.filter(r => r.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [selectedDiscussion?.id]);
+
+  // Typing indicator debounce
+  const updateTypingStatus = useCallback(async (isTyping: boolean) => {
+    if (!courseId || !user || !userProfile) return;
+
+    const channel = supabase.channel(`forum:${courseId}`);
+    await channel.track({
+      user_id: user.id,
+      user_name: userProfile.full_name || 'Anonymous',
+      is_typing: isTyping,
+      online_at: new Date().toISOString(),
+    });
+  }, [courseId, user, userProfile]);
+
+  // Handle typing in reply textarea
+  useEffect(() => {
+    if (!newReply) {
+      updateTypingStatus(false);
+      return;
+    }
+
+    updateTypingStatus(true);
+    const timeout = setTimeout(() => {
+      updateTypingStatus(false);
+    }, 2000);
+
+    return () => clearTimeout(timeout);
+  }, [newReply, updateTypingStatus]);
 
   useEffect(() => {
     if (courseId) {
@@ -72,7 +262,6 @@ const DiscussionForum = () => {
 
       if (error) throw error;
 
-      // Fetch author names
       const userIds = [...new Set(data?.map(d => d.user_id) || [])];
       const { data: profiles } = await supabase
         .from('profiles')
@@ -137,7 +326,6 @@ const DiscussionForum = () => {
       toast({ title: 'Discussion created successfully!' });
       setNewDiscussion({ title: '', content: '' });
       setDialogOpen(false);
-      fetchDiscussions();
     } catch (error: any) {
       toast({ title: 'Error creating discussion', description: error.message, variant: 'destructive' });
     }
@@ -159,7 +347,7 @@ const DiscussionForum = () => {
 
       toast({ title: 'Reply posted!' });
       setNewReply('');
-      fetchReplies(selectedDiscussion.id);
+      updateTypingStatus(false);
     } catch (error: any) {
       toast({ title: 'Error posting reply', description: error.message, variant: 'destructive' });
     }
@@ -173,7 +361,6 @@ const DiscussionForum = () => {
         .eq('id', discussion.id);
 
       if (error) throw error;
-      fetchDiscussions();
     } catch (error) {
       console.error('Error updating discussion:', error);
     }
@@ -184,13 +371,56 @@ const DiscussionForum = () => {
     d.content.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // Status bar component
+  const StatusBar = () => (
+    <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
+      <div className="flex items-center gap-2">
+        <Wifi className={`h-4 w-4 ${isConnected ? 'text-green-500' : 'text-red-500'}`} />
+        <span>{isConnected ? 'Live' : 'Connecting...'}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4" />
+        <span>{onlineUsers} online</span>
+      </div>
+    </div>
+  );
+
+  // Typing indicator component
+  const TypingIndicator = () => {
+    if (typingUsers.length === 0) return null;
+
+    const names = typingUsers.map(u => u.name);
+    let text = '';
+    if (names.length === 1) {
+      text = `${names[0]} is typing...`;
+    } else if (names.length === 2) {
+      text = `${names[0]} and ${names[1]} are typing...`;
+    } else {
+      text = `${names[0]} and ${names.length - 1} others are typing...`;
+    }
+
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
+        <div className="flex gap-1">
+          <span className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+          <span className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+          <span className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+        </div>
+        <span>{text}</span>
+      </div>
+    );
+  };
+
   if (selectedDiscussion) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" onClick={() => setSelectedDiscussion(null)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Discussions
-        </Button>
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={() => setSelectedDiscussion(null)}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Discussions
+          </Button>
+          <StatusBar />
+        </div>
 
         <Card>
           <CardHeader>
@@ -248,6 +478,8 @@ const DiscussionForum = () => {
               </div>
             ))}
 
+            <TypingIndicator />
+
             <div className="flex gap-2 mt-4">
               <Textarea
                 placeholder="Write a reply..."
@@ -267,6 +499,8 @@ const DiscussionForum = () => {
 
   return (
     <div className="space-y-6">
+      <StatusBar />
+      
       <div className="flex flex-col sm:flex-row gap-4 justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
