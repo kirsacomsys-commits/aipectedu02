@@ -6,8 +6,10 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BookOpen, CheckCircle, Clock, Award, TrendingUp, GraduationCap, FileText, FileQuestion } from 'lucide-react';
+import { BookOpen, CheckCircle, Clock, Award, TrendingUp, GraduationCap, FileText, FileQuestion, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { generateCertificate } from '@/utils/certificateGenerator';
+import { toast } from 'sonner';
 
 interface EnrolledCourse {
   id: string;
@@ -187,6 +189,27 @@ export default function StudentProgress() {
     ? quizAttempts.reduce((sum, q) => sum + (q.score || 0), 0) / quizAttempts.length
     : 0;
 
+  const handleDownloadCertificate = (enrollment: EnrolledCourse) => {
+    if (!user || !enrollment.completed_at) return;
+    
+    const studentName = user.user_metadata?.full_name || user.email || 'Student';
+    const completionDate = new Date(enrollment.completed_at).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+
+    generateCertificate({
+      studentName,
+      courseName: enrollment.courses?.title || 'Course',
+      completionDate,
+      courseCategory: enrollment.courses?.category,
+      courseDuration: enrollment.courses?.duration_hours
+    });
+
+    toast.success('Certificate downloaded successfully!');
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -313,11 +336,23 @@ export default function StudentProgress() {
                       <Clock className="h-4 w-4" />
                       <span>{enrollment.courses?.duration_hours} hours</span>
                     </div>
-                    <Button asChild variant="outline" className="w-full">
-                      <Link to={`/lms/courses/${enrollment.course_id}`}>
-                        {enrollment.completed_at ? 'Review Course' : 'Continue Learning'}
-                      </Link>
-                    </Button>
+                    <div className="flex flex-col gap-2">
+                      <Button asChild variant="outline" className="w-full">
+                        <Link to={`/lms/courses/${enrollment.course_id}`}>
+                          {enrollment.completed_at ? 'Review Course' : 'Continue Learning'}
+                        </Link>
+                      </Button>
+                      {enrollment.completed_at && (
+                        <Button 
+                          onClick={() => handleDownloadCertificate(enrollment)}
+                          className="w-full gap-2"
+                          variant="default"
+                        >
+                          <Download className="h-4 w-4" />
+                          Download Certificate
+                        </Button>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
