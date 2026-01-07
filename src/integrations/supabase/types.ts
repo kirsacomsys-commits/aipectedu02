@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      achievement_badges: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          icon: string
+          id: string
+          name: string
+          requirement_type: string
+          requirement_value: number
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          description?: string | null
+          icon: string
+          id?: string
+          name: string
+          requirement_type: string
+          requirement_value: number
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          name?: string
+          requirement_type?: string
+          requirement_value?: number
+        }
+        Relationships: []
+      }
       assignment_submissions: {
         Row: {
           assignment_id: string
@@ -464,6 +497,48 @@ export type Database = {
         }
         Relationships: []
       }
+      leaderboard_snapshots: {
+        Row: {
+          assignment_avg: number | null
+          completion_rate: number | null
+          created_at: string
+          id: string
+          overall_score: number | null
+          period_end: string
+          period_start: string
+          quiz_avg: number | null
+          rank: number | null
+          snapshot_type: string
+          user_id: string
+        }
+        Insert: {
+          assignment_avg?: number | null
+          completion_rate?: number | null
+          created_at?: string
+          id?: string
+          overall_score?: number | null
+          period_end: string
+          period_start: string
+          quiz_avg?: number | null
+          rank?: number | null
+          snapshot_type: string
+          user_id: string
+        }
+        Update: {
+          assignment_avg?: number | null
+          completion_rate?: number | null
+          created_at?: string
+          id?: string
+          overall_score?: number | null
+          period_end?: string
+          period_start?: string
+          quiz_avg?: number | null
+          rank?: number | null
+          snapshot_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lesson_progress: {
         Row: {
           completed: boolean | null
@@ -779,6 +854,35 @@ export type Database = {
           student_id?: string
         }
         Relationships: []
+      }
+      user_badges: {
+        Row: {
+          badge_id: string
+          earned_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          badge_id: string
+          earned_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          badge_id?: string
+          earned_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "achievement_badges"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
