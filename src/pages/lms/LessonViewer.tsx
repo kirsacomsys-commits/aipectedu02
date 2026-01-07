@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAchievements } from '@/hooks/useAchievements';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +47,7 @@ export default function LessonViewer() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { checkAndAwardBadges, sendCourseCompletionNotification } = useAchievements();
 
   useEffect(() => {
     if (courseId) {
@@ -122,12 +124,30 @@ export default function LessonViewer() {
       // Update course enrollment progress
       const completedCount = progress.filter(p => p.completed).length + 1;
       const progressPercentage = Math.round((completedCount / lessons.length) * 100);
+      const isNowComplete = progressPercentage === 100;
       
       await supabase
         .from('course_enrollments')
-        .update({ progress_percentage: progressPercentage })
+        .update({ 
+          progress_percentage: progressPercentage,
+          ...(isNowComplete ? { completed_at: new Date().toISOString() } : {})
+        })
         .eq('user_id', user.id)
         .eq('course_id', courseId);
+
+      // Check for achievements and send notifications
+      if (isNowComplete && course) {
+        toast({
+          title: '🎉 Course Completed!',
+          description: `Congratulations on completing ${course.title}!`
+        });
+        
+        // Send course completion email
+        sendCourseCompletionNotification(user.id, course.title);
+      }
+
+      // Check for badge achievements
+      checkAndAwardBadges(user.id);
     }
   };
 
