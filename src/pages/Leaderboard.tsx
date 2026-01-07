@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useAchievements } from '@/hooks/useAchievements';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -73,6 +75,9 @@ export default function Leaderboard() {
   const [selectedPeriod, setSelectedPeriod] = useState<'weekly' | 'monthly'>('weekly');
   const [loading, setLoading] = useState(true);
   const [profileMap, setProfileMap] = useState<Map<string, { full_name: string; avatar_url: string | null }>>(new Map());
+  
+  const { sendLeaderboardNotification } = useAchievements();
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchLeaderboardData();
@@ -145,6 +150,18 @@ export default function Leaderboard() {
     const periodStart = selectedPeriod === 'weekly' ? startOfWeek(now) : startOfMonth(now);
     const periodEnd = selectedPeriod === 'weekly' ? endOfWeek(now) : endOfMonth(now);
 
+    // Get previous rankings for comparison
+    const previousRankings = new Map<string, number>();
+    const previousPeriodSnapshots = snapshots.filter(s => 
+      s.snapshot_type === selectedPeriod && 
+      s.period_start !== format(periodStart, 'yyyy-MM-dd')
+    );
+    previousPeriodSnapshots.forEach(s => {
+      if (s.rank && !previousRankings.has(s.user_id)) {
+        previousRankings.set(s.user_id, s.rank);
+      }
+    });
+
     const snapshotsToInsert = overallLeaderboard.map((student, idx) => ({
       user_id: student.user_id,
       snapshot_type: selectedPeriod,
@@ -162,6 +179,27 @@ export default function Leaderboard() {
       .insert(snapshotsToInsert);
 
     if (!error) {
+      toast({
+        title: 'Snapshot Saved',
+        description: `${selectedPeriod.charAt(0).toUpperCase() + selectedPeriod.slice(1)} leaderboard snapshot has been saved.`
+      });
+
+      // Send notifications to top 3 students
+      for (let i = 0; i < Math.min(3, overallLeaderboard.length); i++) {
+        const student = overallLeaderboard[i];
+        const previousRank = previousRankings.get(student.user_id);
+        
+        // Notify if new to top 3 or improved position
+        if (!previousRank || previousRank > 3 || previousRank > i + 1) {
+          sendLeaderboardNotification(
+            student.user_id,
+            i + 1,
+            student.overall_score,
+            previousRank
+          );
+        }
+      }
+
       fetchSnapshots();
     }
   };

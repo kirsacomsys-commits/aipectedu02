@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAchievements } from '@/hooks/useAchievements';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,6 +47,7 @@ const TakeQuiz = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { checkAndAwardBadges } = useAchievements();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentAttempt, setCurrentAttempt] = useState<Attempt | null>(null);
@@ -207,6 +209,11 @@ const TakeQuiz = () => {
       setShowResults(true);
       setCurrentAttempt(null);
       setTimeRemaining(null);
+
+      // Check for badge achievements after quiz completion
+      if (user) {
+        checkAndAwardBadges(user.id);
+      }
     } catch (error: any) {
       toast({ title: 'Error submitting quiz', description: error.message, variant: 'destructive' });
     }
