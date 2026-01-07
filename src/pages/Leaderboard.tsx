@@ -4,8 +4,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Trophy, Medal, Award, TrendingUp, BookOpen, FileQuestion, GraduationCap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Trophy, Medal, Award, TrendingUp, TrendingDown, Minus, BookOpen, FileQuestion, GraduationCap, Calendar, History, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, subWeeks, subMonths } from 'date-fns';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 
 interface LeaderboardEntry {
   user_id: string;
@@ -13,6 +18,7 @@ interface LeaderboardEntry {
   avatar_url: string | null;
   score: number;
   rank: number;
+  previousRank?: number;
 }
 
 interface StudentStats {
@@ -25,16 +31,140 @@ interface StudentStats {
   overall_score: number;
 }
 
+interface LeaderboardSnapshot {
+  id: string;
+  user_id: string;
+  snapshot_type: string;
+  period_start: string;
+  period_end: string;
+  overall_score: number;
+  quiz_avg: number;
+  completion_rate: number;
+  assignment_avg: number;
+  rank: number | null;
+  created_at: string;
+}
+
+interface AchievementBadge {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string;
+  category: string;
+}
+
+interface UserBadge {
+  id: string;
+  user_id: string;
+  badge_id: string;
+  earned_at: string;
+  achievement_badges: AchievementBadge;
+}
+
 export default function Leaderboard() {
   const [overallLeaderboard, setOverallLeaderboard] = useState<StudentStats[]>([]);
   const [quizLeaderboard, setQuizLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [completionLeaderboard, setCompletionLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [assignmentLeaderboard, setAssignmentLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [snapshots, setSnapshots] = useState<LeaderboardSnapshot[]>([]);
+  const [badges, setBadges] = useState<AchievementBadge[]>([]);
+  const [userBadges, setUserBadges] = useState<UserBadge[]>([]);
+  const [historicalData, setHistoricalData] = useState<{ period: string; score: number }[]>([]);
+  const [selectedPeriod, setSelectedPeriod] = useState<'weekly' | 'monthly'>('weekly');
   const [loading, setLoading] = useState(true);
+  const [profileMap, setProfileMap] = useState<Map<string, { full_name: string; avatar_url: string | null }>>(new Map());
 
   useEffect(() => {
     fetchLeaderboardData();
+    fetchBadges();
+    fetchSnapshots();
   }, []);
+
+  useEffect(() => {
+    if (snapshots.length > 0) {
+      buildHistoricalData();
+    }
+  }, [snapshots, selectedPeriod]);
+
+  const fetchBadges = async () => {
+    const { data: allBadges } = await supabase
+      .from('achievement_badges')
+      .select('*');
+    
+    if (allBadges) {
+      setBadges(allBadges);
+    }
+
+    const { data: earnedBadges } = await supabase
+      .from('user_badges')
+      .select('*, achievement_badges(*)');
+    
+    if (earnedBadges) {
+      setUserBadges(earnedBadges as unknown as UserBadge[]);
+    }
+  };
+
+  const fetchSnapshots = async () => {
+    const { data } = await supabase
+      .from('leaderboard_snapshots')
+      .select('*')
+      .order('period_start', { ascending: false })
+      .limit(100);
+    
+    if (data) {
+      setSnapshots(data);
+    }
+  };
+
+  const buildHistoricalData = () => {
+    const filteredSnapshots = snapshots.filter(s => s.snapshot_type === selectedPeriod);
+    
+    // Group by period and get top scorer for each period
+    const periodData = new Map<string, number>();
+    filteredSnapshots.forEach(s => {
+      const key = s.period_start;
+      const existing = periodData.get(key) || 0;
+      if (s.overall_score > existing) {
+        periodData.set(key, Number(s.overall_score));
+      }
+    });
+
+    const chartData = Array.from(periodData.entries())
+      .map(([period, score]) => ({
+        period: format(new Date(period), selectedPeriod === 'weekly' ? 'MMM d' : 'MMM yyyy'),
+        score
+      }))
+      .reverse()
+      .slice(-8);
+
+    setHistoricalData(chartData);
+  };
+
+  const saveSnapshot = async () => {
+    const now = new Date();
+    const periodStart = selectedPeriod === 'weekly' ? startOfWeek(now) : startOfMonth(now);
+    const periodEnd = selectedPeriod === 'weekly' ? endOfWeek(now) : endOfMonth(now);
+
+    const snapshotsToInsert = overallLeaderboard.map((student, idx) => ({
+      user_id: student.user_id,
+      snapshot_type: selectedPeriod,
+      period_start: format(periodStart, 'yyyy-MM-dd'),
+      period_end: format(periodEnd, 'yyyy-MM-dd'),
+      overall_score: student.overall_score,
+      quiz_avg: student.quiz_avg,
+      completion_rate: student.completion_rate,
+      assignment_avg: student.assignment_avg,
+      rank: idx + 1
+    }));
+
+    const { error } = await supabase
+      .from('leaderboard_snapshots')
+      .insert(snapshotsToInsert);
+
+    if (!error) {
+      fetchSnapshots();
+    }
+  };
 
   const fetchLeaderboardData = async () => {
     setLoading(true);
@@ -44,9 +174,10 @@ export default function Leaderboard() {
       .from('profiles')
       .select('user_id, full_name, avatar_url');
 
-    const profileMap = new Map(
+    const newProfileMap = new Map(
       (profiles || []).map(p => [p.user_id, { full_name: p.full_name || 'Anonymous', avatar_url: p.avatar_url }])
     );
+    setProfileMap(newProfileMap);
 
     // Fetch quiz attempts with scores
     const { data: quizAttempts } = await supabase
@@ -123,7 +254,7 @@ export default function Leaderboard() {
     // Build overall stats
     const studentStats: StudentStats[] = [];
     allUsers.forEach(userId => {
-      const profile = profileMap.get(userId);
+      const profile = newProfileMap.get(userId);
       if (!profile) return;
 
       const quizAvg = quizAvgByUser.get(userId) || 0;
@@ -151,7 +282,7 @@ export default function Leaderboard() {
     // Quiz leaderboard
     const quizEntries: LeaderboardEntry[] = [];
     quizAvgByUser.forEach((score, userId) => {
-      const profile = profileMap.get(userId);
+      const profile = newProfileMap.get(userId);
       if (profile) {
         quizEntries.push({
           user_id: userId,
@@ -169,7 +300,7 @@ export default function Leaderboard() {
     // Completion leaderboard
     const completionEntries: LeaderboardEntry[] = [];
     completionByUser.forEach((score, userId) => {
-      const profile = profileMap.get(userId);
+      const profile = newProfileMap.get(userId);
       if (profile) {
         completionEntries.push({
           user_id: userId,
@@ -187,7 +318,7 @@ export default function Leaderboard() {
     // Assignment leaderboard
     const assignmentEntries: LeaderboardEntry[] = [];
     assignmentAvgByUser.forEach((score, userId) => {
-      const profile = profileMap.get(userId);
+      const profile = newProfileMap.get(userId);
       if (profile) {
         assignmentEntries.push({
           user_id: userId,
@@ -219,6 +350,17 @@ export default function Leaderboard() {
     return 'bg-card hover:bg-muted/50';
   };
 
+  const getRankChangeIcon = (current: number, previous?: number) => {
+    if (!previous) return null;
+    if (current < previous) return <TrendingUp className="h-4 w-4 text-green-500" />;
+    if (current > previous) return <TrendingDown className="h-4 w-4 text-red-500" />;
+    return <Minus className="h-4 w-4 text-muted-foreground" />;
+  };
+
+  const getUserBadges = (userId: string) => {
+    return userBadges.filter(ub => ub.user_id === userId);
+  };
+
   const LeaderboardList = ({ entries, valueLabel }: { entries: LeaderboardEntry[]; valueLabel: string }) => (
     <div className="space-y-2">
       {entries.length === 0 ? (
@@ -245,7 +387,17 @@ export default function Leaderboard() {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
-              <p className="font-medium">{entry.full_name}</p>
+              <div className="flex items-center gap-2">
+                <p className="font-medium">{entry.full_name}</p>
+                {entry.previousRank && getRankChangeIcon(entry.rank, entry.previousRank)}
+              </div>
+              <div className="flex gap-1 mt-1">
+                {getUserBadges(entry.user_id).slice(0, 3).map(ub => (
+                  <span key={ub.id} className="text-sm" title={ub.achievement_badges.name}>
+                    {ub.achievement_badges.icon}
+                  </span>
+                ))}
+              </div>
             </div>
             <Badge variant="secondary" className="text-lg px-3 py-1">
               {entry.score.toFixed(1)}% {valueLabel}
@@ -266,10 +418,86 @@ export default function Leaderboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Leaderboard</h1>
-        <p className="text-muted-foreground">See who's leading the way in learning achievements</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Leaderboard</h1>
+          <p className="text-muted-foreground">See who's leading the way in learning achievements</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={selectedPeriod} onValueChange={(v) => setSelectedPeriod(v as 'weekly' | 'monthly')}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="weekly">Weekly</SelectItem>
+              <SelectItem value="monthly">Monthly</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button onClick={saveSnapshot} variant="outline" size="sm">
+            <Calendar className="h-4 w-4 mr-2" />
+            Save Snapshot
+          </Button>
+        </div>
       </div>
+
+      {/* Achievement Badges Section */}
+      <Card className="border-border/50">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Star className="h-5 w-5 text-yellow-500" />
+            Achievement Badges
+          </CardTitle>
+          <CardDescription>Earn badges by achieving milestones and maintaining consistency</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {badges.map(badge => (
+              <motion.div
+                key={badge.id}
+                whileHover={{ scale: 1.05 }}
+                className="flex flex-col items-center p-4 rounded-lg bg-muted/50 border border-border/50"
+              >
+                <span className="text-3xl mb-2">{badge.icon}</span>
+                <p className="font-medium text-sm text-center">{badge.name}</p>
+                <p className="text-xs text-muted-foreground text-center mt-1">{badge.description}</p>
+                <Badge variant="outline" className="mt-2 text-xs capitalize">{badge.category}</Badge>
+              </motion.div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Historical Trends */}
+      {historicalData.length > 0 && (
+        <Card className="border-border/50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History className="h-5 w-5 text-primary" />
+              Historical Trends
+            </CardTitle>
+            <CardDescription>Top score progression over time ({selectedPeriod})</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={{ score: { label: "Top Score", color: "hsl(var(--primary))" } }} className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={historicalData}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="period" className="text-xs" />
+                  <YAxis domain={[0, 100]} className="text-xs" />
+                  <Tooltip content={<ChartTooltipContent />} />
+                  <Line
+                    type="monotone"
+                    dataKey="score"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2}
+                    dot={{ fill: "hsl(var(--primary))" }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Top 3 Podium */}
       {overallLeaderboard.length >= 3 && (
@@ -300,6 +528,11 @@ export default function Leaderboard() {
                   <Medal className="h-6 w-6 text-gray-400 mx-auto" />
                   <p className="font-medium text-sm truncate max-w-[100px]">{overallLeaderboard[1]?.full_name}</p>
                   <p className="text-lg font-bold text-muted-foreground">{overallLeaderboard[1]?.overall_score.toFixed(1)}%</p>
+                  <div className="flex justify-center gap-1 mt-1">
+                    {getUserBadges(overallLeaderboard[1]?.user_id).slice(0, 2).map(ub => (
+                      <span key={ub.id} className="text-sm">{ub.achievement_badges.icon}</span>
+                    ))}
+                  </div>
                 </div>
                 <div className="w-20 h-24 bg-gray-400/20 rounded-t-lg mt-2 flex items-center justify-center">
                   <span className="text-2xl font-bold text-gray-500">2</span>
@@ -323,6 +556,11 @@ export default function Leaderboard() {
                   <Trophy className="h-8 w-8 text-yellow-500 mx-auto" />
                   <p className="font-semibold truncate max-w-[120px]">{overallLeaderboard[0]?.full_name}</p>
                   <p className="text-xl font-bold text-yellow-600">{overallLeaderboard[0]?.overall_score.toFixed(1)}%</p>
+                  <div className="flex justify-center gap-1 mt-1">
+                    {getUserBadges(overallLeaderboard[0]?.user_id).slice(0, 3).map(ub => (
+                      <span key={ub.id} className="text-sm">{ub.achievement_badges.icon}</span>
+                    ))}
+                  </div>
                 </div>
                 <div className="w-24 h-32 bg-yellow-500/20 rounded-t-lg mt-2 flex items-center justify-center">
                   <span className="text-3xl font-bold text-yellow-600">1</span>
@@ -346,6 +584,11 @@ export default function Leaderboard() {
                   <Medal className="h-5 w-5 text-amber-600 mx-auto" />
                   <p className="font-medium text-sm truncate max-w-[100px]">{overallLeaderboard[2]?.full_name}</p>
                   <p className="text-lg font-bold text-muted-foreground">{overallLeaderboard[2]?.overall_score.toFixed(1)}%</p>
+                  <div className="flex justify-center gap-1 mt-1">
+                    {getUserBadges(overallLeaderboard[2]?.user_id).slice(0, 2).map(ub => (
+                      <span key={ub.id} className="text-sm">{ub.achievement_badges.icon}</span>
+                    ))}
+                  </div>
                 </div>
                 <div className="w-16 h-16 bg-amber-600/20 rounded-t-lg mt-2 flex items-center justify-center">
                   <span className="text-xl font-bold text-amber-600">3</span>
