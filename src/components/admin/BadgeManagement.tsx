@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Award, 
@@ -18,7 +19,9 @@ import {
   Gift, 
   Loader2,
   Search,
-  Users
+  Users,
+  UsersRound,
+  Filter
 } from 'lucide-react';
 
 interface AchievementBadge {
@@ -38,6 +41,15 @@ interface UserProfile {
   email: string;
 }
 
+interface UserWithStats extends UserProfile {
+  courses_completed: number;
+  lessons_completed: number;
+  quizzes_completed: number;
+  perfect_quizzes: number;
+  avg_quiz_score: number;
+  avg_assignment_score: number;
+}
+
 const REQUIREMENT_TYPES = [
   { value: 'courses_completed', label: 'Courses Completed' },
   { value: 'lessons_completed', label: 'Lessons Completed' },
@@ -52,6 +64,16 @@ const BADGE_ICONS = ['🏆', '⭐', '🎯', '🔥', '💎', '🎖️', '🥇', '
 
 const CATEGORIES = ['completion', 'excellence', 'consistency', 'special', 'milestone'];
 
+const BULK_CRITERIA = [
+  { value: 'all', label: 'All Students' },
+  { value: 'courses_completed', label: 'Completed X+ Courses' },
+  { value: 'lessons_completed', label: 'Completed X+ Lessons' },
+  { value: 'quizzes_completed', label: 'Completed X+ Quizzes' },
+  { value: 'perfect_quizzes', label: 'X+ Perfect Quiz Scores' },
+  { value: 'quiz_avg_score', label: 'Quiz Avg Score ≥ X%' },
+  { value: 'assignment_avg_score', label: 'Assignment Avg Score ≥ X%' }
+];
+
 export default function BadgeManagement() {
   const [badges, setBadges] = useState<AchievementBadge[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -62,9 +84,17 @@ export default function BadgeManagement() {
   // Dialog states
   const [showBadgeDialog, setShowBadgeDialog] = useState(false);
   const [showAwardDialog, setShowAwardDialog] = useState(false);
+  const [showBulkAwardDialog, setShowBulkAwardDialog] = useState(false);
   const [editingBadge, setEditingBadge] = useState<AchievementBadge | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
+  
+  // Bulk award state
+  const [bulkCriteria, setBulkCriteria] = useState('all');
+  const [bulkCriteriaValue, setBulkCriteriaValue] = useState(1);
+  const [eligibleUsers, setEligibleUsers] = useState<UserWithStats[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [loadingEligible, setLoadingEligible] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -238,6 +268,122 @@ export default function BadgeManagement() {
     setShowAwardDialog(true);
   };
 
+  const openBulkAwardDialog = (badge: AchievementBadge) => {
+    setSelectedBadge(badge);
+    setBulkCriteria('all');
+    setBulkCriteriaValue(1);
+    setEligibleUsers([]);
+    setSelectedUserIds(new Set());
+    setShowBulkAwardDialog(true);
+  };
+
+  const fetchEligibleUsers = async () => {
+    if (!selectedBadge) return;
+
+    setLoadingEligible(true);
+    try {
+      // Get all users with their stats
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('user_id, full_name, email');
+
+      if (!profiles) return;
+
+      // Get stats for all users
+      const usersWithStats: UserWithStats[] = [];
+
+      for (const profile of profiles) {
+        const [
+          { data: enrollments },
+          { data: lessonProgress },
+          { data: quizAttempts },
+          { data: submissions },
+          { data: existingBadge }
+        ] = await Promise.all([
+          supabase.from('course_enrollments').select('*').eq('user_id', profile.user_id),
+          supabase.from('lesson_progress').select('*').eq('user_id', profile.user_id).eq('completed', true),
+          supabase.from('quiz_attempts').select('*').eq('user_id', profile.user_id).eq('status', 'completed'),
+          supabase.from('assignment_submissions').select('*, assignments(max_score)').eq('user_id', profile.user_id).not('score', 'is', null),
+          supabase.from('user_badges').select('id').eq('user_id', profile.user_id).eq('badge_id', selectedBadge.id).single()
+        ]);
+
+        // Skip users who already have this badge
+        if (existingBadge) continue;
+
+        const coursesCompleted = (enrollments || []).filter(e => e.completed_at).length;
+        const lessonsCompleted = (lessonProgress || []).length;
+        const quizzesCompleted = (quizAttempts || []).length;
+        const perfectQuizzes = (quizAttempts || []).filter(q => q.score === 100).length;
+
+        const quizScores = (quizAttempts || []).map(q => q.score || 0);
+        const avgQuizScore = quizScores.length > 0 ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : 0;
+
+        const assignmentScores = (submissions || []).map(s => {
+          const maxScore = (s.assignments as { max_score: number })?.max_score || 100;
+          return ((s.score || 0) / maxScore) * 100;
+        });
+        const avgAssignmentScore = assignmentScores.length > 0 ? assignmentScores.reduce((a, b) => a + b, 0) / assignmentScores.length : 0;
+
+        usersWithStats.push({
+          ...profile,
+          courses_completed: coursesCompleted,
+          lessons_completed: lessonsCompleted,
+          quizzes_completed: quizzesCompleted,
+          perfect_quizzes: perfectQuizzes,
+          avg_quiz_score: avgQuizScore,
+          avg_assignment_score: avgAssignmentScore
+        });
+      }
+
+      // Filter based on criteria
+      const filtered = usersWithStats.filter(user => {
+        if (bulkCriteria === 'all') return true;
+        
+        switch (bulkCriteria) {
+          case 'courses_completed':
+            return user.courses_completed >= bulkCriteriaValue;
+          case 'lessons_completed':
+            return user.lessons_completed >= bulkCriteriaValue;
+          case 'quizzes_completed':
+            return user.quizzes_completed >= bulkCriteriaValue;
+          case 'perfect_quizzes':
+            return user.perfect_quizzes >= bulkCriteriaValue;
+          case 'quiz_avg_score':
+            return user.avg_quiz_score >= bulkCriteriaValue;
+          case 'assignment_avg_score':
+            return user.avg_assignment_score >= bulkCriteriaValue;
+          default:
+            return true;
+        }
+      });
+
+      setEligibleUsers(filtered);
+      setSelectedUserIds(new Set(filtered.map(u => u.user_id)));
+    } catch (error) {
+      console.error('Error fetching eligible users:', error);
+    } finally {
+      setLoadingEligible(false);
+    }
+  };
+
+  const toggleUserSelection = (userId: string) => {
+    const newSelected = new Set(selectedUserIds);
+    if (newSelected.has(userId)) {
+      newSelected.delete(userId);
+    } else {
+      newSelected.add(userId);
+    }
+    setSelectedUserIds(newSelected);
+  };
+
+  const toggleAllSelection = () => {
+    if (selectedUserIds.size === eligibleUsers.length) {
+      setSelectedUserIds(new Set());
+    } else {
+      setSelectedUserIds(new Set(eligibleUsers.map(u => u.user_id)));
+    }
+  };
+
   const handleAwardBadge = async () => {
     if (!selectedBadge || !selectedUserId) {
       toast({
@@ -290,6 +436,49 @@ export default function BadgeManagement() {
       toast({
         title: 'Error',
         description: 'Failed to award badge.',
+        variant: 'destructive'
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBulkAwardBadges = async () => {
+    if (!selectedBadge || selectedUserIds.size === 0) {
+      toast({
+        title: 'Validation Error',
+        description: 'Please select at least one student.',
+        variant: 'destructive'
+      });
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const userIdsArray = Array.from(selectedUserIds);
+      const inserts = userIdsArray.map(userId => ({
+        user_id: userId,
+        badge_id: selectedBadge.id
+      }));
+
+      const { error } = await supabase
+        .from('user_badges')
+        .insert(inserts);
+
+      if (error) throw error;
+
+      toast({
+        title: 'Badges Awarded! 🎉',
+        description: `${selectedBadge.name} has been awarded to ${userIdsArray.length} students.`
+      });
+
+      setShowBulkAwardDialog(false);
+    } catch (error) {
+      console.error('Error bulk awarding badges:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to award badges.',
         variant: 'destructive'
       });
     } finally {
@@ -395,6 +584,14 @@ export default function BadgeManagement() {
                         >
                           <Gift className="h-4 w-4 mr-1" />
                           Award
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openBulkAwardDialog(badge)}
+                        >
+                          <UsersRound className="h-4 w-4 mr-1" />
+                          Bulk
                         </Button>
                         <Button
                           variant="ghost"
@@ -595,6 +792,142 @@ export default function BadgeManagement() {
             <Button onClick={handleAwardBadge} disabled={saving || !selectedUserId}>
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Award Badge
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Award Badge Dialog */}
+      <Dialog open={showBulkAwardDialog} onOpenChange={setShowBulkAwardDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UsersRound className="h-5 w-5 text-primary" />
+              Bulk Award Badge
+            </DialogTitle>
+            <DialogDescription>
+              Award "{selectedBadge?.name}" to multiple students at once
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 space-y-4 flex-1 overflow-hidden flex flex-col">
+            {selectedBadge && (
+              <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
+                <span className="text-3xl">{selectedBadge.icon}</span>
+                <div>
+                  <p className="font-semibold">{selectedBadge.name}</p>
+                  <p className="text-sm text-muted-foreground">{selectedBadge.description}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Criteria Selection */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Filter className="h-4 w-4" />
+                  Filter Criteria
+                </Label>
+                <Select value={bulkCriteria} onValueChange={setBulkCriteria}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BULK_CRITERIA.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              {bulkCriteria !== 'all' && (
+                <div className="space-y-2">
+                  <Label>Minimum Value</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={bulkCriteriaValue}
+                    onChange={(e) => setBulkCriteriaValue(parseInt(e.target.value) || 1)}
+                  />
+                </div>
+              )}
+            </div>
+
+            <Button 
+              variant="secondary" 
+              onClick={fetchEligibleUsers}
+              disabled={loadingEligible}
+            >
+              {loadingEligible ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Finding Eligible Students...
+                </>
+              ) : (
+                <>
+                  <Search className="h-4 w-4 mr-2" />
+                  Find Eligible Students
+                </>
+              )}
+            </Button>
+
+            {/* Eligible Users List */}
+            {eligibleUsers.length > 0 && (
+              <div className="flex-1 overflow-hidden flex flex-col border rounded-lg">
+                <div className="p-3 bg-muted/50 border-b flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Checkbox 
+                      checked={selectedUserIds.size === eligibleUsers.length && eligibleUsers.length > 0}
+                      onCheckedChange={toggleAllSelection}
+                    />
+                    <span className="text-sm font-medium">
+                      {selectedUserIds.size} of {eligibleUsers.length} selected
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-auto p-2 space-y-1">
+                  {eligibleUsers.map((user) => (
+                    <div 
+                      key={user.user_id}
+                      className="flex items-center gap-3 p-2 rounded hover:bg-muted/50 cursor-pointer"
+                      onClick={() => toggleUserSelection(user.user_id)}
+                    >
+                      <Checkbox 
+                        checked={selectedUserIds.has(user.user_id)}
+                        onCheckedChange={() => toggleUserSelection(user.user_id)}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{user.full_name || user.email}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {user.courses_completed} courses • {user.quizzes_completed} quizzes • {Math.round(user.avg_quiz_score)}% avg
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {eligibleUsers.length === 0 && !loadingEligible && (
+              <div className="text-center py-8 text-muted-foreground border rounded-lg">
+                <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>Click "Find Eligible Students" to see matching students</p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkAwardDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleBulkAwardBadges} 
+              disabled={saving || selectedUserIds.size === 0}
+            >
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Award to {selectedUserIds.size} Students
             </Button>
           </DialogFooter>
         </DialogContent>
