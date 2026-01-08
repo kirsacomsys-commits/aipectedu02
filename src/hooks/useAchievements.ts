@@ -92,7 +92,7 @@ export function useAchievements() {
             badge_id: badge.id
           });
 
-          if (!error) {
+        if (!error) {
             newBadges.push(badge);
             
             // Show toast notification
@@ -101,7 +101,17 @@ export function useAchievements() {
               description: badge.description || 'Congratulations on your achievement!'
             });
 
-            // Send email notification
+            // Show browser push notification
+            if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+              navigator.serviceWorker.ready.then(registration => {
+                registration.showNotification(`🏅 Badge Earned: ${badge.name}`, {
+                  body: badge.description || 'Congratulations on your achievement!',
+                  icon: '/favicon.ico',
+                  badge: '/favicon.ico',
+                  data: { url: '/lms/leaderboard' }
+                });
+              });
+            }
             try {
               await supabase.functions.invoke('send-notification', {
                 body: {
