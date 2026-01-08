@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Users, 
@@ -18,8 +19,10 @@ import {
   BookOpen, 
   Loader2,
   UserCog,
-  AlertTriangle
+  AlertTriangle,
+  Award
 } from 'lucide-react';
+import BadgeManagement from '@/components/admin/BadgeManagement';
 
 type AppRole = 'admin' | 'teacher' | 'student' | 'parent';
 
@@ -175,7 +178,7 @@ export default function AdminPanel() {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Admin Panel</h1>
-          <p className="text-muted-foreground mt-1">Manage users and their roles</p>
+          <p className="text-muted-foreground mt-1">Manage users, roles, and achievement badges</p>
         </div>
         <Badge variant="outline" className="w-fit">
           <Users className="h-4 w-4 mr-1" />
@@ -183,7 +186,19 @@ export default function AdminPanel() {
         </Badge>
       </div>
 
-      {/* Stats */}
+      <Tabs defaultValue="users" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="users" className="flex items-center gap-2">
+            <UserCog className="h-4 w-4" />
+            User Management
+          </TabsTrigger>
+          <TabsTrigger value="badges" className="flex items-center gap-2">
+            <Award className="h-4 w-4" />
+            Badge Management
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="users" className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-6">
@@ -418,6 +433,12 @@ export default function AdminPanel() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+        </TabsContent>
+
+        <TabsContent value="badges">
+          <BadgeManagement />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
