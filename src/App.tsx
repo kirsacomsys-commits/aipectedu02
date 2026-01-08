@@ -26,6 +26,7 @@ import DiscussionForum from "./pages/lms/DiscussionForum";
 import QuizManagement from "./pages/lms/QuizManagement";
 import TakeQuiz from "./pages/lms/TakeQuiz";
 import Leaderboard from "./pages/Leaderboard";
+import Achievements from "./pages/Achievements";
 import AdminPanel from "./pages/AdminPanel";
 import NotFound from "./pages/NotFound";
 
@@ -65,6 +66,7 @@ const App = () => (
               <Route path="/lms/quizzes/:courseId" element={<QuizManagement />} />
               <Route path="/lms/quiz/:quizId" element={<TakeQuiz />} />
               <Route path="/lms/leaderboard" element={<Leaderboard />} />
+              <Route path="/lms/achievements" element={<Achievements />} />
               <Route path="/lms/*" element={<CourseCatalog />} />
               
               {/* Admin Routes */}
