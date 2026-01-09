@@ -11,6 +11,7 @@ import {
   Fingerprint,
   QrCode,
   IdCard,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,77 +40,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-const students = [
-  {
-    id: "STU001",
-    name: "Sarah Johnson",
-    email: "sarah.j@school.edu",
-    grade: "10th Grade",
-    section: "A",
-    status: "Active",
-    biometric: true,
-    attendance: "95%",
-    feeStatus: "Paid",
-    parent: "Robert Johnson",
-    phone: "+1 234-567-8901",
-  },
-  {
-    id: "STU002",
-    name: "Michael Chen",
-    email: "m.chen@school.edu",
-    grade: "11th Grade",
-    section: "B",
-    status: "Active",
-    biometric: true,
-    attendance: "88%",
-    feeStatus: "Pending",
-    parent: "Lisa Chen",
-    phone: "+1 234-567-8902",
-  },
-  {
-    id: "STU003",
-    name: "Emma Williams",
-    email: "emma.w@school.edu",
-    grade: "9th Grade",
-    section: "A",
-    status: "Active",
-    biometric: false,
-    attendance: "72%",
-    feeStatus: "Overdue",
-    parent: "David Williams",
-    phone: "+1 234-567-8903",
-  },
-  {
-    id: "STU004",
-    name: "James Rodriguez",
-    email: "james.r@school.edu",
-    grade: "12th Grade",
-    section: "A",
-    status: "Active",
-    biometric: true,
-    attendance: "98%",
-    feeStatus: "Paid",
-    parent: "Maria Rodriguez",
-    phone: "+1 234-567-8904",
-  },
-  {
-    id: "STU005",
-    name: "Olivia Brown",
-    email: "olivia.b@school.edu",
-    grade: "10th Grade",
-    section: "C",
-    status: "Inactive",
-    biometric: true,
-    attendance: "85%",
-    feeStatus: "Paid",
-    parent: "Thomas Brown",
-    phone: "+1 234-567-8905",
-  },
-];
+import { useStudents } from "@/hooks/useStudents";
 
 export default function Students() {
+  const { students, loading } = useStudents();
   const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredStudents = students.filter(student =>
+    student.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    student.email?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -191,83 +139,64 @@ export default function Students() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {students.map((student) => (
-              <TableRow key={student.id} className="hover:bg-muted/30">
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage
-                        src={`https://api.dicebear.com/7.x/initials/svg?seed=${student.name}`}
-                      />
-                      <AvatarFallback className="bg-accent/10 text-accent">
-                        {student.name
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium">{student.name}</p>
-                      <p className="text-sm text-muted-foreground">{student.email}</p>
+            {filteredStudents.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                  No students found
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredStudents.map((student) => (
+                <TableRow key={student.id} className="hover:bg-muted/30">
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10">
+                        <AvatarImage
+                          src={student.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${student.full_name}`}
+                        />
+                        <AvatarFallback className="bg-accent/10 text-accent">
+                          {student.full_name.split(" ").map((n) => n[0]).join("")}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">{student.full_name}</p>
+                        <p className="text-sm text-muted-foreground">{student.email || 'No email'}</p>
+                      </div>
                     </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <span className="font-mono text-sm">{student.id}</span>
-                </TableCell>
-                <TableCell>
-                  {student.grade} - {student.section}
-                </TableCell>
-                <TableCell>
-                  <span
-                    className={
-                      parseInt(student.attendance) >= 90
-                        ? "text-success font-medium"
-                        : parseInt(student.attendance) >= 75
-                        ? "text-warning font-medium"
-                        : "text-destructive font-medium"
-                    }
-                  >
-                    {student.attendance}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      student.feeStatus === "Paid"
-                        ? "default"
-                        : student.feeStatus === "Pending"
-                        ? "secondary"
-                        : "destructive"
-                    }
-                    className={
-                      student.feeStatus === "Paid"
-                        ? "bg-success/10 text-success border-success/20"
-                        : student.feeStatus === "Pending"
-                        ? "bg-warning/10 text-warning border-warning/20"
-                        : ""
-                    }
-                  >
-                    {student.feeStatus}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {student.biometric ? (
-                    <Fingerprint className="w-5 h-5 text-success" />
-                  ) : (
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono text-sm">{student.id.slice(0, 8)}</span>
+                  </TableCell>
+                  <TableCell>-</TableCell>
+                  <TableCell>
+                    <span
+                      className={
+                        (student.attendance_rate || 0) >= 90
+                          ? "text-success font-medium"
+                          : (student.attendance_rate || 0) >= 75
+                          ? "text-warning font-medium"
+                          : "text-destructive font-medium"
+                      }
+                    >
+                      {student.attendance_rate || 0}%
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">-</Badge>
+                  </TableCell>
+                  <TableCell>
                     <Fingerprint className="w-5 h-5 text-muted-foreground/30" />
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={student.status === "Active" ? "default" : "secondary"}
-                    className={
-                      student.status === "Active"
-                        ? "bg-success/10 text-success border-success/20"
-                        : ""
-                    }
-                  >
-                    {student.status}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={student.status === "active" ? "default" : "secondary"}
+                      className={
+                        student.status === "active"
+                          ? "bg-success/10 text-success border-success/20"
+                          : ""
+                      }
+                    >
+                      {student.status}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
@@ -303,7 +232,8 @@ export default function Students() {
                   </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
