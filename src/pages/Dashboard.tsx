@@ -1,12 +1,16 @@
-import { Users, GraduationCap, Calendar, CreditCard, TrendingUp, TrendingDown, Clock, BookOpen } from "lucide-react";
+import { Users, Calendar, Clock, BookOpen, CalendarDays } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { AttendanceChart } from "@/components/dashboard/AttendanceChart";
 import { RecentStudents } from "@/components/dashboard/RecentStudents";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { UpcomingEvents } from "@/components/dashboard/UpcomingEvents";
 import { FeeOverview } from "@/components/dashboard/FeeOverview";
+import { useDashboardStats } from "@/hooks/useDashboardStats";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Dashboard() {
+  const { stats, loading } = useDashboardStats();
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page header */}
@@ -23,42 +27,52 @@ export default function Dashboard() {
 
       {/* Stats grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
-        <StatCard
-          title="Total Students"
-          value="2,847"
-          change="+12%"
-          changeType="positive"
-          description="vs last month"
-          icon={Users}
-          iconColor="bg-accent/10 text-accent"
-        />
-        <StatCard
-          title="Today's Attendance"
-          value="92.4%"
-          change="+3.2%"
-          changeType="positive"
-          description="vs yesterday"
-          icon={Calendar}
-          iconColor="bg-success/10 text-success"
-        />
-        <StatCard
-          title="Active Courses"
-          value="156"
-          change="+8"
-          changeType="positive"
-          description="new this semester"
-          icon={BookOpen}
-          iconColor="bg-info/10 text-info"
-        />
-        <StatCard
-          title="Fee Collection"
-          value="$78.5K"
-          change="-5%"
-          changeType="negative"
-          description="vs target"
-          icon={CreditCard}
-          iconColor="bg-warning/10 text-warning"
-        />
+        {loading ? (
+          <>
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-32 rounded-xl" />
+            ))}
+          </>
+        ) : (
+          <>
+            <StatCard
+              title="Total Students"
+              value={stats.totalStudents.toLocaleString()}
+              change={`${stats.totalEnrollments} enrolled`}
+              changeType="positive"
+              description="active enrollments"
+              icon={Users}
+              iconColor="bg-accent/10 text-accent"
+            />
+            <StatCard
+              title="Today's Attendance"
+              value={`${stats.attendanceRate}%`}
+              change={`${stats.todayAttendance} present`}
+              changeType={stats.attendanceRate >= 80 ? "positive" : "negative"}
+              description="checked in today"
+              icon={Calendar}
+              iconColor="bg-success/10 text-success"
+            />
+            <StatCard
+              title="Active Courses"
+              value={stats.activeCourses.toString()}
+              change="published"
+              changeType="positive"
+              description="available courses"
+              icon={BookOpen}
+              iconColor="bg-info/10 text-info"
+            />
+            <StatCard
+              title="Upcoming Events"
+              value={stats.upcomingEvents.toString()}
+              change="scheduled"
+              changeType="positive"
+              description="events planned"
+              icon={CalendarDays}
+              iconColor="bg-warning/10 text-warning"
+            />
+          </>
+        )}
       </div>
 
       {/* Quick actions */}

@@ -28,6 +28,7 @@ import TakeQuiz from "./pages/lms/TakeQuiz";
 import Leaderboard from "./pages/Leaderboard";
 import Achievements from "./pages/Achievements";
 import AdminPanel from "./pages/AdminPanel";
+import Events from "./pages/Events";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -78,6 +79,9 @@ const App = () => (
               <Route path="/careers/jobs" element={<JobListings />} />
               <Route path="/careers/resume" element={<ResumeBuilder />} />
               <Route path="/careers/resources" element={<CareerResources />} />
+              
+              {/* Events */}
+              <Route path="/events" element={<Events />} />
               
               {/* Other routes */}
               <Route path="/exams/*" element={<Dashboard />} />
