@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Award, 
@@ -50,6 +51,12 @@ interface UserWithStats extends UserProfile {
   avg_assignment_score: number;
 }
 
+interface BadgeRarityInfo {
+  count: number;
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+  percentage: number;
+}
+
 const REQUIREMENT_TYPES = [
   { value: 'courses_completed', label: 'Courses Completed' },
   { value: 'lessons_completed', label: 'Lessons Completed' },
@@ -80,6 +87,8 @@ export default function BadgeManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [badgeRarity, setBadgeRarity] = useState<Record<string, BadgeRarityInfo>>({});
+  const [totalUsers, setTotalUsers] = useState(0);
   
   // Dialog states
   const [showBadgeDialog, setShowBadgeDialog] = useState(false);
@@ -111,6 +120,7 @@ export default function BadgeManagement() {
   useEffect(() => {
     fetchBadges();
     fetchUsers();
+    fetchBadgeRarity();
   }, []);
 
   const fetchBadges = async () => {
@@ -138,6 +148,56 @@ export default function BadgeManagement() {
     } else {
       setUsers(data || []);
     }
+  };
+
+  const fetchBadgeRarity = async () => {
+    try {
+      const [{ data: allUserBadges }, { count: userCount }] = await Promise.all([
+        supabase.from('user_badges').select('badge_id'),
+        supabase.from('profiles').select('*', { count: 'exact', head: true })
+      ]);
+
+      setTotalUsers(userCount || 1);
+
+      // Calculate badge counts
+      const badgeCounts: Record<string, number> = {};
+      (allUserBadges || []).forEach(ub => {
+        badgeCounts[ub.badge_id] = (badgeCounts[ub.badge_id] || 0) + 1;
+      });
+
+      // Get all badges to calculate rarity for each
+      const { data: allBadges } = await supabase.from('achievement_badges').select('id');
+
+      const rarityMap: Record<string, BadgeRarityInfo> = {};
+      (allBadges || []).forEach(badge => {
+        const count = badgeCounts[badge.id] || 0;
+        const percentage = userCount ? (count / userCount) * 100 : 0;
+
+        let rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+        if (percentage > 50) rarity = 'common';
+        else if (percentage > 25) rarity = 'uncommon';
+        else if (percentage > 10) rarity = 'rare';
+        else if (percentage > 1) rarity = 'epic';
+        else rarity = 'legendary';
+
+        rarityMap[badge.id] = { count, rarity, percentage };
+      });
+
+      setBadgeRarity(rarityMap);
+    } catch (error) {
+      console.error('Error fetching badge rarity:', error);
+    }
+  };
+
+  const getRarityStyles = (rarity: string) => {
+    const styles: Record<string, { bg: string; text: string }> = {
+      common: { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-600 dark:text-slate-400' },
+      uncommon: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600 dark:text-green-400' },
+      rare: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600 dark:text-blue-400' },
+      epic: { bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600 dark:text-purple-400' },
+      legendary: { bg: 'bg-amber-100 dark:bg-amber-900/30', text: 'text-amber-600 dark:text-amber-400' }
+    };
+    return styles[rarity] || styles.common;
   };
 
   const openCreateDialog = () => {
@@ -500,7 +560,7 @@ export default function BadgeManagement() {
   }
 
   return (
-    <div className="space-y-6">
+    <TooltipProvider>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -539,6 +599,7 @@ export default function BadgeManagement() {
               <TableRow>
                 <TableHead>Badge</TableHead>
                 <TableHead>Category</TableHead>
+                <TableHead>Rarity</TableHead>
                 <TableHead>Requirement</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -546,72 +607,100 @@ export default function BadgeManagement() {
             <TableBody>
               {filteredBadges.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     No badges found
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredBadges.map((badge) => (
-                  <TableRow key={badge.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">{badge.icon}</span>
-                        <div>
-                          <p className="font-medium">{badge.name}</p>
-                          <p className="text-sm text-muted-foreground line-clamp-1">
-                            {badge.description}
-                          </p>
+                filteredBadges.map((badge) => {
+                  const rarity = badgeRarity[badge.id];
+                  const rarityStyle = rarity ? getRarityStyles(rarity.rarity) : getRarityStyles('legendary');
+                  
+                  return (
+                    <TableRow key={badge.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl">{badge.icon}</span>
+                          <div>
+                            <p className="font-medium">{badge.name}</p>
+                            <p className="text-sm text-muted-foreground line-clamp-1">
+                              {badge.description}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize">
-                        {badge.category}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-sm">
-                        {REQUIREMENT_TYPES.find(r => r.value === badge.requirement_type)?.label || badge.requirement_type}
-                        {badge.requirement_type !== 'manual' && ` ≥ ${badge.requirement_value}`}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openAwardDialog(badge)}
-                        >
-                          <Gift className="h-4 w-4 mr-1" />
-                          Award
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openBulkAwardDialog(badge)}
-                        >
-                          <UsersRound className="h-4 w-4 mr-1" />
-                          Bulk
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(badge)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteBadge(badge)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {badge.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${rarityStyle.bg} ${rarityStyle.text}`}>
+                                {rarity?.rarity || 'legendary'}
+                              </span>
+                              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                <Users className="h-3 w-3" />
+                                {rarity?.count || 0}
+                              </span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <div className="text-center">
+                              <p>{rarity?.count || 0} student{(rarity?.count || 0) !== 1 ? 's' : ''} earned this</p>
+                              <p className="text-xs text-muted-foreground">
+                                {(rarity?.percentage || 0).toFixed(1)}% of {totalUsers} users
+                              </p>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">
+                          {REQUIREMENT_TYPES.find(r => r.value === badge.requirement_type)?.label || badge.requirement_type}
+                          {badge.requirement_type !== 'manual' && ` ≥ ${badge.requirement_value}`}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openAwardDialog(badge)}
+                          >
+                            <Gift className="h-4 w-4 mr-1" />
+                            Award
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openBulkAwardDialog(badge)}
+                          >
+                            <UsersRound className="h-4 w-4 mr-1" />
+                            Bulk
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(badge)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => handleDeleteBadge(badge)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -932,6 +1021,6 @@ export default function BadgeManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </TooltipProvider>
   );
 }
