@@ -142,6 +142,13 @@ const navigation: NavItem[] = [
       { title: "Audit Logs", href: "/admin/logs" },
     ],
   },
+  {
+    title: "Settings",
+    icon: Settings,
+    children: [
+      { title: "Notifications", href: "/settings" },
+    ],
+  },
 ];
 
 interface SidebarProps {
