@@ -29,6 +29,7 @@ import Leaderboard from "./pages/Leaderboard";
 import Achievements from "./pages/Achievements";
 import AdminPanel from "./pages/AdminPanel";
 import Events from "./pages/Events";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -82,6 +83,10 @@ const App = () => (
               
               {/* Events */}
               <Route path="/events" element={<Events />} />
+              
+              {/* Settings */}
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/settings/*" element={<Settings />} />
               
               {/* Other routes */}
               <Route path="/exams/*" element={<Dashboard />} />
