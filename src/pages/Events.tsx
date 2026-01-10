@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Trophy,
   Briefcase,
+  Bell,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEvents, Event } from "@/hooks/useEvents";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
+import { EventReminderDialog } from "@/components/events/EventReminderDialog";
+import { UpcomingReminders } from "@/components/events/UpcomingReminders";
+import { useEventNotifications } from "@/hooks/useEventNotifications";
 
 const eventTypeConfig: Record<string, { icon: any; color: string; label: string }> = {
   event: { icon: PartyPopper, color: "bg-accent/10 text-accent border-accent/20", label: "Event" },
@@ -335,6 +339,9 @@ export default function Events() {
         </Card>
       </div>
 
+      {/* Upcoming Reminders */}
+      <UpcomingReminders />
+
       {/* Filters */}
       <div className="bg-card rounded-xl p-4 shadow-sm border border-border">
         <div className="flex flex-col md:flex-row gap-4">
@@ -498,17 +505,28 @@ function EventCard({
             {event.registration_count || 0}
             {event.capacity && ` / ${event.capacity}`}
           </div>
-          {!isPast && event.is_published && (
-            event.is_registered ? (
-              <Button size="sm" variant="outline" onClick={() => onCancelRegistration(event.id)}>
-                Cancel Registration
-              </Button>
-            ) : (
-              <Button size="sm" variant="gradient" onClick={() => onRegister(event.id)}>
-                Register
-              </Button>
-            )
-          )}
+          <div className="flex items-center gap-2">
+            {/* Reminder button for registered events */}
+            {!isPast && event.is_registered && (
+              <EventReminderDialog
+                eventId={event.id}
+                eventTitle={event.title}
+                eventDate={event.date}
+                eventTime={event.start_time}
+              />
+            )}
+            {!isPast && event.is_published && (
+              event.is_registered ? (
+                <Button size="sm" variant="outline" onClick={() => onCancelRegistration(event.id)}>
+                  Cancel
+                </Button>
+              ) : (
+                <Button size="sm" variant="gradient" onClick={() => onRegister(event.id)}>
+                  Register
+                </Button>
+              )
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
