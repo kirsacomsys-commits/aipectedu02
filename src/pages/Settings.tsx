@@ -19,6 +19,8 @@ import {
   AlertCircle,
   GraduationCap,
   Megaphone,
+  Send,
+  Loader2,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { useNotificationPreferences, NotificationPreferences } from "@/hooks/useNotificationPreferences";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { useEmailNotifications } from "@/hooks/useEmailNotifications";
+import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 
 const notificationTypes = [
@@ -55,6 +59,7 @@ const notificationTypes = [
 ];
 
 export default function Settings() {
+  const { user } = useAuth();
   const {
     preferences,
     isLoading,
@@ -73,8 +78,11 @@ export default function Settings() {
     unsubscribe: disablePush,
   } = usePushNotifications();
 
+  const { sendAnnouncement } = useEmailNotifications();
+
   const [localPreferences, setLocalPreferences] = useState<NotificationPreferences | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
 
   useEffect(() => {
     if (!isLoading && preferences) {
@@ -303,15 +311,53 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          {/* Email Integration Status */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Mail className="w-5 h-5" />
+                Email Integration
+              </CardTitle>
+              <CardDescription>
+                Email notifications are powered by Resend for reliable delivery
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="gap-1 text-green-600 border-green-600">
+                  <CheckCircle className="w-3 h-3" />
+                  Connected
+                </Badge>
+                <span className="text-sm text-muted-foreground">via Resend</span>
+              </div>
+              
+              <Separator />
+              
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Supported Email Types:</p>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">Event Reminders</Badge>
+                  <Badge variant="secondary">Grade Updates</Badge>
+                  <Badge variant="secondary">Assignment Due</Badge>
+                  <Badge variant="secondary">Quiz Available</Badge>
+                  <Badge variant="secondary">Announcements</Badge>
+                  <Badge variant="secondary">Fee Reminders</Badge>
+                  <Badge variant="secondary">Achievement Badges</Badge>
+                  <Badge variant="secondary">Course Completion</Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {/* Test Notification */}
           <Card>
             <CardHeader>
               <CardTitle>Test Notifications</CardTitle>
               <CardDescription>
-                Send a test notification to verify your settings
+                Send test notifications to verify your settings are working
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-wrap gap-3">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -321,7 +367,56 @@ export default function Settings() {
                 }}
               >
                 <Bell className="w-4 h-4 mr-2" />
-                Send Test Notification
+                Test In-App
+              </Button>
+              
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  if (!user) {
+                    toast.error("Please sign in to test email notifications");
+                    return;
+                  }
+                  
+                  if (!localPreferences?.email) {
+                    toast.error("Email notifications are disabled. Enable them first.");
+                    return;
+                  }
+                  
+                  setIsSendingTestEmail(true);
+                  try {
+                    const result = await sendAnnouncement({
+                      title: "Test Email Notification",
+                      message: "This is a test email to verify your notification settings are working correctly. If you received this email, your email notifications are properly configured!"
+                    });
+                    
+                    if (result.success && !result.skipped) {
+                      toast.success("Test email sent!", {
+                        description: "Check your inbox for the test email.",
+                      });
+                    } else if (result.skipped) {
+                      toast.info("Email was skipped", {
+                        description: result.reason === 'email_disabled' 
+                          ? "Email notifications are disabled in your preferences." 
+                          : "This notification type is disabled.",
+                      });
+                    } else {
+                      toast.error("Failed to send test email");
+                    }
+                  } catch (error) {
+                    toast.error("Failed to send test email");
+                  } finally {
+                    setIsSendingTestEmail(false);
+                  }
+                }}
+                disabled={isSendingTestEmail || !localPreferences?.email}
+              >
+                {isSendingTestEmail ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4 mr-2" />
+                )}
+                {isSendingTestEmail ? "Sending..." : "Test Email"}
               </Button>
             </CardContent>
           </Card>

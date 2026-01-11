@@ -7,10 +7,14 @@ const corsHeaders = {
 };
 
 interface NotificationRequest {
-  type: 'grade_update' | 'course_published' | 'attendance_alert' | 'course_completed' | 'badge_earned' | 'leaderboard_top';
+  type: 'grade_update' | 'course_published' | 'attendance_alert' | 'course_completed' | 'badge_earned' | 'leaderboard_top' | 'event_reminder' | 'assignment_due' | 'quiz_available' | 'announcement' | 'fee_reminder';
   user_id?: string;
   user_email?: string;
   data: Record<string, any>;
+  preferences?: {
+    email?: boolean;
+    push?: boolean;
+  };
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -25,12 +29,24 @@ const handler = async (req: Request): Promise<Response> => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { type, user_id, user_email, data }: NotificationRequest = await req.json();
+    const { type, user_id, user_email, data, preferences }: NotificationRequest = await req.json();
 
-    console.log(`Processing ${type} notification`, { user_id, data });
+    console.log(`Processing ${type} notification`, { user_id, data, preferences });
+
+    // Check if email notifications are enabled (default to true if not specified)
+    const emailEnabled = preferences?.email !== false;
+
+    if (!emailEnabled) {
+      console.log("Email notifications disabled by user preferences");
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'email_disabled' }), {
+        status: 200,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
 
     // Get user email if not provided
     let email = user_email;
+    let userName = data.student_name || data.user_name;
     if (!email && user_id) {
       const { data: profile } = await supabase
         .from("profiles")
@@ -39,6 +55,7 @@ const handler = async (req: Request): Promise<Response> => {
         .single();
       
       email = profile?.email;
+      userName = userName || profile?.full_name;
     }
 
     if (!email) {
@@ -54,7 +71,7 @@ const handler = async (req: Request): Promise<Response> => {
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a2e;">Grade Update</h1>
-            <p>Hello,</p>
+            <p>Hello${userName ? ` ${userName}` : ''},</p>
             <p>Your assignment <strong>${data.assignment_title}</strong> has been graded.</p>
             <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
               <p style="margin: 0;"><strong>Course:</strong> ${data.course_title || 'N/A'}</p>
@@ -72,7 +89,7 @@ const handler = async (req: Request): Promise<Response> => {
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a2e;">New Course Published!</h1>
-            <p>Hello,</p>
+            <p>Hello${userName ? ` ${userName}` : ''},</p>
             <p>A new course is now available for enrollment:</p>
             <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 12px; margin: 20px 0;">
               <h2 style="margin: 0 0 10px;">${data.course_title}</h2>
@@ -112,7 +129,7 @@ const handler = async (req: Request): Promise<Response> => {
               <h1 style="margin: 0; font-size: 28px;">🎓 Course Completed!</h1>
             </div>
             <div style="padding: 30px;">
-              <p>Hello${data.student_name ? ` ${data.student_name}` : ''},</p>
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
               <p>Congratulations on completing <strong>${data.course_title}</strong>!</p>
               <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10b981;">
                 <p style="margin: 0; font-size: 18px; font-weight: bold; color: #059669;">🏆 You've achieved 100% completion!</p>
@@ -135,7 +152,7 @@ const handler = async (req: Request): Promise<Response> => {
               <h1 style="margin: 0; font-size: 24px;">New Badge Earned!</h1>
             </div>
             <div style="padding: 30px;">
-              <p>Hello${data.student_name ? ` ${data.student_name}` : ''},</p>
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
               <p>You've earned a new achievement badge!</p>
               <div style="background: #fffbeb; padding: 20px; border-radius: 8px; margin: 20px 0; text-align: center; border: 2px solid #f59e0b;">
                 <p style="font-size: 40px; margin: 0;">${data.badge_icon || '🏅'}</p>
@@ -157,7 +174,7 @@ const handler = async (req: Request): Promise<Response> => {
               <h1 style="margin: 0; font-size: 28px;">🏆 Leaderboard Update!</h1>
             </div>
             <div style="padding: 30px;">
-              <p>Hello${data.student_name ? ` ${data.student_name}` : ''},</p>
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
               <p>Exciting news! You've reached a top position on the leaderboard!</p>
               <div style="background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); padding: 25px; border-radius: 12px; margin: 20px 0; text-align: center; border: 2px solid #8b5cf6;">
                 <p style="font-size: 48px; margin: 0; font-weight: bold; color: #7c3aed;">#${data.rank}</p>
@@ -165,6 +182,127 @@ const handler = async (req: Request): Promise<Response> => {
               </div>
               ${data.previous_rank ? `<p>You moved up from #${data.previous_rank}! Great progress!</p>` : ''}
               <p>Keep learning and improving to maintain your top position!</p>
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "event_reminder":
+        subject = `⏰ Reminder: ${data.event_title} is coming up!`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">⏰</span>
+              <h1 style="margin: 0; font-size: 24px;">Event Reminder</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
+              <p>This is a friendly reminder about an upcoming event you're registered for:</p>
+              <div style="background: #eff6ff; padding: 25px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #3b82f6;">
+                <h2 style="margin: 0 0 15px; color: #1d4ed8;">${data.event_title}</h2>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>📅 Date:</strong> ${data.event_date}</p>
+                ${data.event_time ? `<p style="margin: 0 0 8px; color: #374151;"><strong>🕐 Time:</strong> ${data.event_time}</p>` : ''}
+                ${data.location ? `<p style="margin: 0 0 8px; color: #374151;"><strong>📍 Location:</strong> ${data.location}</p>` : ''}
+                ${data.description ? `<p style="margin: 15px 0 0; color: #6b7280; font-style: italic;">${data.description}</p>` : ''}
+              </div>
+              <p style="background: #fef3c7; padding: 15px; border-radius: 8px; color: #92400e;">
+                <strong>⏱️ Starts in:</strong> ${data.time_until || 'Soon'}
+              </p>
+              <p>Don't forget to mark your calendar!</p>
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "assignment_due":
+        subject = `📝 Assignment Due Soon: ${data.assignment_title}`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">📝</span>
+              <h1 style="margin: 0; font-size: 24px;">Assignment Due Soon!</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
+              <p>This is a reminder that your assignment is due soon:</p>
+              <div style="background: #fef2f2; padding: 25px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #ef4444;">
+                <h2 style="margin: 0 0 15px; color: #dc2626;">${data.assignment_title}</h2>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>📚 Course:</strong> ${data.course_title || 'N/A'}</p>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>📅 Due Date:</strong> ${data.due_date}</p>
+                ${data.max_score ? `<p style="margin: 0; color: #374151;"><strong>📊 Max Score:</strong> ${data.max_score} points</p>` : ''}
+              </div>
+              <p>Make sure to submit your work before the deadline!</p>
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "quiz_available":
+        subject = `📋 New Quiz Available: ${data.quiz_title}`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">📋</span>
+              <h1 style="margin: 0; font-size: 24px;">New Quiz Available!</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
+              <p>A new quiz is available for you to take:</p>
+              <div style="background: #ecfeff; padding: 25px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #06b6d4;">
+                <h2 style="margin: 0 0 15px; color: #0891b2;">${data.quiz_title}</h2>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>📚 Course:</strong> ${data.course_title || 'N/A'}</p>
+                ${data.time_limit ? `<p style="margin: 0 0 8px; color: #374151;"><strong>⏱️ Time Limit:</strong> ${data.time_limit} minutes</p>` : ''}
+                ${data.passing_score ? `<p style="margin: 0; color: #374151;"><strong>✅ Passing Score:</strong> ${data.passing_score}%</p>` : ''}
+              </div>
+              <p>Good luck with your quiz!</p>
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "announcement":
+        subject = `📢 ${data.title || 'New Announcement'}`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">📢</span>
+              <h1 style="margin: 0; font-size: 24px;">Announcement</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
+              <div style="background: #eef2ff; padding: 25px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #6366f1;">
+                <h2 style="margin: 0 0 15px; color: #4f46e5;">${data.title}</h2>
+                <p style="margin: 0; color: #374151; line-height: 1.6;">${data.message}</p>
+              </div>
+              ${data.action_url ? `<a href="${data.action_url}" style="display: inline-block; background: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: 600;">Learn More</a>` : ''}
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "fee_reminder":
+        subject = `💳 Payment Reminder: ${data.fee_type || 'Tuition Fee'}`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">💳</span>
+              <h1 style="margin: 0; font-size: 24px;">Payment Reminder</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello${userName ? ` ${userName}` : ''},</p>
+              <p>This is a reminder about an upcoming payment:</p>
+              <div style="background: #fff7ed; padding: 25px; border-radius: 12px; margin: 20px 0; border-left: 4px solid #f97316;">
+                <h2 style="margin: 0 0 15px; color: #ea580c;">${data.fee_type || 'Tuition Fee'}</h2>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>💰 Amount:</strong> $${data.amount}</p>
+                <p style="margin: 0 0 8px; color: #374151;"><strong>📅 Due Date:</strong> ${data.due_date}</p>
+                ${data.description ? `<p style="margin: 15px 0 0; color: #6b7280;">${data.description}</p>` : ''}
+              </div>
+              <p>Please ensure timely payment to avoid any late fees.</p>
               <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
             </div>
           </div>
