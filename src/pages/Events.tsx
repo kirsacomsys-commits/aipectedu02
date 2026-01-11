@@ -17,6 +17,8 @@ import {
   Trophy,
   Briefcase,
   Bell,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,7 @@ import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { EventReminderDialog } from "@/components/events/EventReminderDialog";
 import { UpcomingReminders } from "@/components/events/UpcomingReminders";
+import { EventCalendarView } from "@/components/events/EventCalendarView";
 import { useEventNotifications } from "@/hooks/useEventNotifications";
 
 const eventTypeConfig: Record<string, { icon: any; color: string; label: string }> = {
@@ -58,10 +61,13 @@ const eventTypeConfig: Record<string, { icon: any; color: string; label: string 
 
 export default function Events() {
   const { events, loading, createEvent, updateEvent, deleteEvent, registerForEvent, cancelRegistration, canManageEvents } = useEvents();
+  const { reminders, setReminder, registeredEvents } = useEventNotifications();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
+  const [viewType, setViewType] = useState<"list" | "calendar">("list");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const [reminderDialogEvent, setReminderDialogEvent] = useState<Event | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -73,6 +79,9 @@ export default function Events() {
     capacity: "",
     is_published: false,
   });
+
+  // Get registered event IDs
+  const registeredEventIds = registeredEvents.map(r => r.events?.id).filter(Boolean) as string[];
 
   const resetForm = () => {
     setFormData({
@@ -342,7 +351,7 @@ export default function Events() {
       {/* Upcoming Reminders */}
       <UpcomingReminders />
 
-      {/* Filters */}
+      {/* View Toggle and Filters */}
       <div className="bg-card rounded-xl p-4 shadow-sm border border-border">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">
@@ -365,64 +374,109 @@ export default function Events() {
               ))}
             </SelectContent>
           </Select>
+          <div className="flex items-center gap-1 border border-border rounded-lg p-1">
+            <Button
+              variant={viewType === "list" ? "default" : "ghost"}
+              size="sm"
+              className="gap-1"
+              onClick={() => setViewType("list")}
+            >
+              <List className="w-4 h-4" />
+              List
+            </Button>
+            <Button
+              variant={viewType === "calendar" ? "default" : "ghost"}
+              size="sm"
+              className="gap-1"
+              onClick={() => setViewType("calendar")}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Calendar
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* Events Tabs */}
-      <Tabs defaultValue="upcoming">
-        <TabsList>
-          <TabsTrigger value="upcoming">Upcoming ({upcomingEvents.length})</TabsTrigger>
-          <TabsTrigger value="past">Past ({pastEvents.length})</TabsTrigger>
-        </TabsList>
+      {/* Calendar View */}
+      {viewType === "calendar" && (
+        <EventCalendarView
+          events={filteredEvents}
+          reminders={reminders}
+          registeredEventIds={registeredEventIds}
+          onEventClick={(event) => {
+            if (canManageEvents) {
+              handleEdit(event);
+            }
+          }}
+          onSetReminder={(event) => setReminderDialogEvent(event)}
+        />
+      )}
 
-        <TabsContent value="upcoming" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {upcomingEvents.map((event) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                canManage={canManageEvents}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onRegister={registerForEvent}
-                onCancelRegistration={cancelRegistration}
-              />
-            ))}
-            {upcomingEvents.length === 0 && (
-              <div className="col-span-full text-center py-12 text-muted-foreground">
-                No upcoming events found
-              </div>
-            )}
-          </div>
-        </TabsContent>
+      {/* Events Tabs - List View */}
+      {viewType === "list" && (
+        <Tabs defaultValue="upcoming">
+          <TabsList>
+            <TabsTrigger value="upcoming">Upcoming ({upcomingEvents.length})</TabsTrigger>
+            <TabsTrigger value="past">Past ({pastEvents.length})</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="past" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {pastEvents.map((event) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                canManage={canManageEvents}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onRegister={registerForEvent}
-                onCancelRegistration={cancelRegistration}
-                isPast
-              />
-            ))}
-            {pastEvents.length === 0 && (
-              <div className="col-span-full text-center py-12 text-muted-foreground">
-                No past events found
-              </div>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="upcoming" className="mt-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {upcomingEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  canManage={canManageEvents}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  onRegister={registerForEvent}
+                  onCancelRegistration={cancelRegistration}
+                />
+              ))}
+              {upcomingEvents.length === 0 && (
+                <div className="col-span-full text-center py-12 text-muted-foreground">
+                  No upcoming events found
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="past" className="mt-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {pastEvents.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  canManage={canManageEvents}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  onRegister={registerForEvent}
+                  onCancelRegistration={cancelRegistration}
+                  isPast
+                />
+              ))}
+              {pastEvents.length === 0 && (
+                <div className="col-span-full text-center py-12 text-muted-foreground">
+                  No past events found
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* Reminder Dialog for Calendar View */}
+      {reminderDialogEvent && (
+        <ReminderDialogWrapper
+          event={reminderDialogEvent}
+          onClose={() => setReminderDialogEvent(null)}
+        />
+      )}
     </div>
   );
 }
 
-function EventCard({ 
+function EventCard({
   event, 
   canManage, 
   onEdit, 
@@ -530,5 +584,107 @@ function EventCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// Wrapper component for reminder dialog when opening from calendar
+function ReminderDialogWrapper({ event, onClose }: { event: Event; onClose: () => void }) {
+  const [selectedTime, setSelectedTime] = useState('60');
+  const { setReminder, getReminder, removeReminder } = useEventNotifications();
+  
+  const currentReminder = getReminder(event.id);
+  
+  const reminderOptions = [
+    { value: '15', label: '15 minutes before' },
+    { value: '30', label: '30 minutes before' },
+    { value: '60', label: '1 hour before' },
+    { value: '120', label: '2 hours before' },
+    { value: '1440', label: '1 day before' },
+    { value: '10080', label: '1 week before' },
+  ];
+
+  const handleSetReminder = () => {
+    setReminder(event.id, event.title, event.date, event.start_time, parseInt(selectedTime));
+    onClose();
+  };
+
+  const handleRemoveReminder = () => {
+    removeReminder(event.id);
+    onClose();
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Bell className="w-5 h-5 text-primary" />
+            Event Reminder
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="p-3 bg-muted/50 rounded-lg space-y-2">
+            <h4 className="font-medium">{event.title}</h4>
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              <div className="flex items-center gap-1">
+                <Calendar className="w-4 h-4" />
+                {format(new Date(event.date), 'MMM d, yyyy')}
+              </div>
+              {event.start_time && (
+                <div className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {event.start_time}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {currentReminder && (
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-primary/5">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-primary" />
+                <span className="text-sm">Current reminder set</span>
+              </div>
+              <Badge variant="secondary">
+                {currentReminder.reminderTime < 60 
+                  ? `${currentReminder.reminderTime} min` 
+                  : currentReminder.reminderTime < 1440 
+                    ? `${currentReminder.reminderTime / 60} hr`
+                    : `${currentReminder.reminderTime / 1440} day`}
+              </Badge>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="reminder-time">Remind me</Label>
+            <Select value={selectedTime} onValueChange={setSelectedTime}>
+              <SelectTrigger id="reminder-time">
+                <SelectValue placeholder="Select time" />
+              </SelectTrigger>
+              <SelectContent>
+                {reminderOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="flex gap-2 justify-end">
+          {currentReminder && (
+            <Button variant="outline" onClick={handleRemoveReminder} className="gap-2">
+              Remove
+            </Button>
+          )}
+          <Button onClick={handleSetReminder} className="gap-2" variant="gradient">
+            <Bell className="w-4 h-4" />
+            {currentReminder ? 'Update Reminder' : 'Set Reminder'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
