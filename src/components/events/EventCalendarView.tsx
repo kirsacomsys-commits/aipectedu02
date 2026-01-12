@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, DragEvent } from "react";
 import {
   format,
   startOfMonth,
@@ -29,6 +29,7 @@ import {
   Users,
   Bell,
   BellRing,
+  GripVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,8 @@ interface EventCalendarViewProps {
   registeredEventIds: string[];
   onEventClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
+  onEventReschedule?: (eventId: string, newDate: string) => void;
+  canReschedule?: boolean;
 }
 
 const eventTypeColors: Record<string, { bg: string; border: string; text: string }> = {
@@ -75,9 +78,49 @@ export function EventCalendarView({
   registeredEventIds,
   onEventClick,
   onSetReminder,
+  onEventReschedule,
+  canReschedule = false,
 }: EventCalendarViewProps) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<ViewMode>("month");
+  const [draggedEvent, setDraggedEvent] = useState<Event | null>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<Date | null>(null);
+
+  const handleDragStart = (event: Event, e: DragEvent<HTMLElement>) => {
+    if (!canReschedule) return;
+    setDraggedEvent(event);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", event.id);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedEvent(null);
+    setDropTargetDate(null);
+  };
+
+  const handleDragOver = (date: Date, e: DragEvent<HTMLElement>) => {
+    if (!canReschedule || !draggedEvent) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropTargetDate(date);
+  };
+
+  const handleDragLeave = () => {
+    setDropTargetDate(null);
+  };
+
+  const handleDrop = (date: Date, e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    if (!canReschedule || !draggedEvent || !onEventReschedule) return;
+    
+    const newDateStr = format(date, "yyyy-MM-dd");
+    if (draggedEvent.date !== newDateStr) {
+      onEventReschedule(draggedEvent.id, newDateStr);
+    }
+    
+    setDraggedEvent(null);
+    setDropTargetDate(null);
+  };
 
   // Navigation handlers
   const navigatePrevious = () => {
@@ -213,6 +256,14 @@ export function EventCalendarView({
             isRegistered={isRegistered}
             onEventClick={onEventClick}
             onSetReminder={onSetReminder}
+            canReschedule={canReschedule}
+            draggedEvent={draggedEvent}
+            dropTargetDate={dropTargetDate}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
           />
         )}
         {viewMode === "week" && (
@@ -223,6 +274,14 @@ export function EventCalendarView({
             isRegistered={isRegistered}
             onEventClick={onEventClick}
             onSetReminder={onSetReminder}
+            canReschedule={canReschedule}
+            draggedEvent={draggedEvent}
+            dropTargetDate={dropTargetDate}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
           />
         )}
         {viewMode === "day" && (
@@ -233,6 +292,9 @@ export function EventCalendarView({
             isRegistered={isRegistered}
             onEventClick={onEventClick}
             onSetReminder={onSetReminder}
+            canReschedule={canReschedule}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
           />
         )}
       </CardContent>
@@ -279,6 +341,14 @@ function MonthView({
   isRegistered,
   onEventClick,
   onSetReminder,
+  canReschedule,
+  draggedEvent,
+  dropTargetDate,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDragLeave,
+  onDrop,
 }: {
   days: Date[];
   currentDate: Date;
@@ -287,6 +357,14 @@ function MonthView({
   isRegistered: (eventId: string) => boolean;
   onEventClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
+  canReschedule?: boolean;
+  draggedEvent: Event | null;
+  dropTargetDate: Date | null;
+  onDragStart: (event: Event, e: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
+  onDragOver: (date: Date, e: DragEvent<HTMLElement>) => void;
+  onDragLeave: () => void;
+  onDrop: (date: Date, e: DragEvent<HTMLElement>) => void;
 }) {
   const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -311,15 +389,21 @@ function MonthView({
             const dayEvents = getEventsForDate(day);
             const isCurrentMonth = isSameMonth(day, currentDate);
             const isDayToday = isToday(day);
+            const isDropTarget = dropTargetDate && isSameDay(day, dropTargetDate);
 
             return (
               <div
                 key={idx}
                 className={cn(
-                  "min-h-[100px] p-1 border-b border-r border-border",
+                  "min-h-[100px] p-1 border-b border-r border-border transition-colors",
                   !isCurrentMonth && "bg-muted/30",
-                  idx % 7 === 0 && "border-l"
+                  idx % 7 === 0 && "border-l",
+                  isDropTarget && "bg-primary/10 ring-2 ring-primary ring-inset",
+                  draggedEvent && "cursor-pointer"
                 )}
+                onDragOver={(e) => onDragOver(day, e)}
+                onDragLeave={onDragLeave}
+                onDrop={(e) => onDrop(day, e)}
               >
                 <div
                   className={cn(
@@ -341,6 +425,10 @@ function MonthView({
                       onClick={onEventClick}
                       onSetReminder={onSetReminder}
                       compact
+                      draggable={canReschedule}
+                      onDragStart={onDragStart}
+                      onDragEnd={onDragEnd}
+                      isDragging={draggedEvent?.id === event.id}
                     />
                   ))}
                   {dayEvents.length > 3 && (
@@ -361,6 +449,10 @@ function MonthView({
                                 isRegistered={isRegistered(event.id)}
                                 onClick={onEventClick}
                                 onSetReminder={onSetReminder}
+                                draggable={canReschedule}
+                                onDragStart={onDragStart}
+                                onDragEnd={onDragEnd}
+                                isDragging={draggedEvent?.id === event.id}
                               />
                             ))}
                           </div>
@@ -386,6 +478,14 @@ function WeekView({
   isRegistered,
   onEventClick,
   onSetReminder,
+  canReschedule,
+  draggedEvent,
+  dropTargetDate,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDragLeave,
+  onDrop,
 }: {
   days: Date[];
   getEventsForDate: (date: Date) => Event[];
@@ -393,6 +493,14 @@ function WeekView({
   isRegistered: (eventId: string) => boolean;
   onEventClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
+  canReschedule?: boolean;
+  draggedEvent: Event | null;
+  dropTargetDate: Date | null;
+  onDragStart: (event: Event, e: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
+  onDragOver: (date: Date, e: DragEvent<HTMLElement>) => void;
+  onDragLeave: () => void;
+  onDrop: (date: Date, e: DragEvent<HTMLElement>) => void;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -400,14 +508,20 @@ function WeekView({
         {days.map((day, idx) => {
           const dayEvents = getEventsForDate(day);
           const isDayToday = isToday(day);
+          const isDropTarget = dropTargetDate && isSameDay(day, dropTargetDate);
 
           return (
             <div
               key={idx}
               className={cn(
-                "rounded-lg border border-border p-2 min-h-[200px]",
-                isDayToday && "ring-2 ring-primary bg-primary/5"
+                "rounded-lg border border-border p-2 min-h-[200px] transition-colors",
+                isDayToday && "ring-2 ring-primary bg-primary/5",
+                isDropTarget && "bg-primary/10 ring-2 ring-primary",
+                draggedEvent && "cursor-pointer"
               )}
+              onDragOver={(e) => onDragOver(day, e)}
+              onDragLeave={onDragLeave}
+              onDrop={(e) => onDrop(day, e)}
             >
               <div className="text-center mb-2">
                 <div className="text-xs text-muted-foreground uppercase">
@@ -433,6 +547,10 @@ function WeekView({
                       isRegistered={isRegistered(event.id)}
                       onClick={onEventClick}
                       onSetReminder={onSetReminder}
+                      draggable={canReschedule}
+                      onDragStart={onDragStart}
+                      onDragEnd={onDragEnd}
+                      isDragging={draggedEvent?.id === event.id}
                     />
                   ))}
                   {dayEvents.length === 0 && (
@@ -458,6 +576,9 @@ function DayView({
   isRegistered,
   onEventClick,
   onSetReminder,
+  canReschedule,
+  onDragStart,
+  onDragEnd,
 }: {
   date: Date;
   events: Event[];
@@ -465,6 +586,9 @@ function DayView({
   isRegistered: (eventId: string) => boolean;
   onEventClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
+  canReschedule?: boolean;
+  onDragStart: (event: Event, e: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
 }) {
   const isDayToday = isToday(date);
 
@@ -515,6 +639,9 @@ function DayView({
               isRegistered={isRegistered(event.id)}
               onClick={onEventClick}
               onSetReminder={onSetReminder}
+              draggable={canReschedule}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
             />
           ))
         ) : (
@@ -536,6 +663,10 @@ function EventPill({
   onClick,
   onSetReminder,
   compact = false,
+  draggable = false,
+  onDragStart,
+  onDragEnd,
+  isDragging = false,
 }: {
   event: Event;
   hasReminder: boolean;
@@ -543,6 +674,10 @@ function EventPill({
   onClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
   compact?: boolean;
+  draggable?: boolean;
+  onDragStart?: (event: Event, e: DragEvent<HTMLElement>) => void;
+  onDragEnd?: () => void;
+  isDragging?: boolean;
 }) {
   const colors = eventTypeColors[event.event_type] || eventTypeColors.event;
 
@@ -550,17 +685,25 @@ function EventPill({
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <div
+            draggable={draggable}
+            onDragStart={(e) => onDragStart?.(event, e)}
+            onDragEnd={onDragEnd}
             onClick={() => onClick?.(event)}
             className={cn(
               "w-full text-left rounded px-1.5 py-0.5 text-xs truncate transition-all",
               "border-l-2 hover:opacity-80",
               colors.bg,
               colors.border,
-              isRegistered && "ring-1 ring-primary/50"
+              isRegistered && "ring-1 ring-primary/50",
+              draggable && "cursor-grab active:cursor-grabbing",
+              isDragging && "opacity-50 ring-2 ring-primary"
             )}
           >
             <div className="flex items-center gap-1">
+              {draggable && (
+                <GripVertical className="w-2.5 h-2.5 text-muted-foreground shrink-0" />
+              )}
               {isRegistered && (
                 <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
               )}
@@ -574,11 +717,14 @@ function EventPill({
                 </span>
               )}
             </div>
-          </button>
+          </div>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs">
           <div className="space-y-1">
             <p className="font-medium">{event.title}</p>
+            {draggable && (
+              <p className="text-xs text-muted-foreground">Drag to reschedule</p>
+            )}
             {event.start_time && (
               <p className="text-xs flex items-center gap-1">
                 <Clock className="w-3 h-3" />
@@ -619,28 +765,41 @@ function DayEventCard({
   isRegistered,
   onClick,
   onSetReminder,
+  draggable = false,
+  onDragStart,
+  onDragEnd,
 }: {
   event: Event;
   hasReminder: boolean;
   isRegistered: boolean;
   onClick?: (event: Event) => void;
   onSetReminder?: (event: Event) => void;
+  draggable?: boolean;
+  onDragStart?: (event: Event, e: DragEvent<HTMLElement>) => void;
+  onDragEnd?: () => void;
 }) {
   const colors = eventTypeColors[event.event_type] || eventTypeColors.event;
 
   return (
     <div
+      draggable={draggable}
+      onDragStart={(e) => onDragStart?.(event, e)}
+      onDragEnd={onDragEnd}
       onClick={() => onClick?.(event)}
       className={cn(
         "rounded-lg border p-4 cursor-pointer transition-all hover:shadow-md",
         "border-l-4",
         colors.border,
-        isRegistered && "ring-2 ring-primary/30 bg-primary/5"
+        isRegistered && "ring-2 ring-primary/30 bg-primary/5",
+        draggable && "cursor-grab active:cursor-grabbing"
       )}
     >
       <div className="flex items-start justify-between">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1">
+            {draggable && (
+              <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" />
+            )}
             <h3 className="font-semibold">{event.title}</h3>
             {isRegistered && (
               <Badge variant="default" className="text-xs">
