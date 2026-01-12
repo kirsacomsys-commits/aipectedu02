@@ -30,6 +30,7 @@ import Achievements from "./pages/Achievements";
 import AdminPanel from "./pages/AdminPanel";
 import Events from "./pages/Events";
 import Settings from "./pages/Settings";
+import NotificationCenter from "./pages/NotificationCenter";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -83,6 +84,9 @@ const App = () => (
               
               {/* Events */}
               <Route path="/events" element={<Events />} />
+              
+              {/* Notification Center */}
+              <Route path="/notifications" element={<NotificationCenter />} />
               
               {/* Settings */}
               <Route path="/settings" element={<Settings />} />

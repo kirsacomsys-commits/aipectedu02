@@ -50,6 +50,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { Event } from "@/hooks/useEvents";
 import { EventReminder } from "@/hooks/useEventNotifications";
+import {
+  EventCategoryFilter,
+  EventCategoryBadges,
+  eventCategories,
+} from "./EventCategoryFilter";
 
 type ViewMode = "month" | "week" | "day";
 
@@ -85,6 +90,32 @@ export function EventCalendarView({
   const [viewMode, setViewMode] = useState<ViewMode>("month");
   const [draggedEvent, setDraggedEvent] = useState<Event | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<Date | null>(null);
+  
+  // Category visibility state
+  const [visibleCategories, setVisibleCategories] = useState<string[]>(
+    eventCategories.map((c) => c.id)
+  );
+
+  const toggleCategory = (categoryId: string) => {
+    setVisibleCategories((prev) =>
+      prev.includes(categoryId)
+        ? prev.filter((c) => c !== categoryId)
+        : [...prev, categoryId]
+    );
+  };
+
+  const showAllCategories = () => {
+    setVisibleCategories(eventCategories.map((c) => c.id));
+  };
+
+  const hideAllCategories = () => {
+    setVisibleCategories([]);
+  };
+
+  // Filter events by visible categories
+  const filteredEvents = useMemo(() => {
+    return events.filter((event) => visibleCategories.includes(event.event_type));
+  }, [events, visibleCategories]);
 
   const handleDragStart = (event: Event, e: DragEvent<HTMLElement>) => {
     if (!canReschedule) return;
@@ -153,9 +184,9 @@ export function EventCalendarView({
 
   const goToToday = () => setCurrentDate(new Date());
 
-  // Get events for a specific date
+  // Get events for a specific date (uses filtered events)
   const getEventsForDate = (date: Date) => {
-    return events.filter((event) => isSameDay(parseISO(event.date), date));
+    return filteredEvents.filter((event) => isSameDay(parseISO(event.date), date));
   };
 
   // Check if event has reminder
@@ -230,19 +261,36 @@ export function EventCalendarView({
           </Tabs>
         </div>
 
-        <div className="flex items-center justify-between mt-4">
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={navigatePrevious}>
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <Button variant="outline" size="icon" onClick={navigateNext}>
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={goToToday}>
-              Today
-            </Button>
+        {/* Navigation and Category Filter */}
+        <div className="flex flex-col gap-3 mt-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={navigatePrevious}>
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button variant="outline" size="icon" onClick={navigateNext}>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={goToToday}>
+                Today
+              </Button>
+              <EventCategoryFilter
+                visibleCategories={visibleCategories}
+                onToggleCategory={toggleCategory}
+                onShowAll={showAllCategories}
+                onHideAll={hideAllCategories}
+              />
+            </div>
+            <h2 className="text-lg font-semibold">{getTitle()}</h2>
           </div>
-          <h2 className="text-lg font-semibold">{getTitle()}</h2>
+          
+          {/* Quick category toggles */}
+          <div className="hidden sm:block">
+            <EventCategoryBadges
+              visibleCategories={visibleCategories}
+              onToggleCategory={toggleCategory}
+            />
+          </div>
         </div>
       </CardHeader>
 
@@ -310,22 +358,30 @@ export function EventCalendarView({
             <BellRing className="w-3 h-3 text-warning" />
             <span>Reminder Set</span>
           </div>
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-accent/20 border border-accent" />
-            <span>Event</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-info/20 border border-info" />
-            <span>Meeting</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-warning/20 border border-warning" />
-            <span>Exam</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-success/20 border border-success" />
-            <span>Sports</span>
-          </div>
+          {eventCategories.map((category) => {
+            const isVisible = visibleCategories.includes(category.id);
+            return (
+              <button
+                key={category.id}
+                onClick={() => toggleCategory(category.id)}
+                className={cn(
+                  "flex items-center gap-1 transition-opacity",
+                  !isVisible && "opacity-40"
+                )}
+              >
+                <div
+                  className={cn(
+                    "w-3 h-3 rounded border",
+                    category.color.bg,
+                    category.color.border
+                  )}
+                />
+                <span className={!isVisible ? "line-through" : ""}>
+                  {category.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </Card>
