@@ -409,6 +409,10 @@ export default function Events() {
             }
           }}
           onSetReminder={(event) => setReminderDialogEvent(event)}
+          onEventReschedule={async (eventId, newDate) => {
+            await updateEvent(eventId, { date: newDate });
+          }}
+          canReschedule={canManageEvents}
         />
       )}
 
