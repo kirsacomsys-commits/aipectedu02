@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useStudentParentLink } from '@/hooks/useStudentParentLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -45,6 +46,7 @@ export function StudentLinking() {
   const [submitting, setSubmitting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
+  const [selectedExpiration, setSelectedExpiration] = useState('24');
 
   const handleRequestLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +78,7 @@ export function StudentLinking() {
 
   const handleGenerateCode = async () => {
     setGeneratingCode(true);
-    await generateLinkCode();
+    await generateLinkCode(parseInt(selectedExpiration));
     setGeneratingCode(false);
   };
 
@@ -277,23 +279,38 @@ export function StudentLinking() {
                 </p>
               </div>
             ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-muted-foreground mb-4">
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground text-center">
                   Generate a link code to share with your parent for instant account linking
                 </p>
-                <Button onClick={handleGenerateCode} disabled={generatingCode}>
-                  {generatingCode ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Key className="w-4 h-4 mr-2" />
-                      Generate Link Code
-                    </>
-                  )}
-                </Button>
+                <div className="flex flex-col sm:flex-row items-center gap-3 justify-center">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="expiration" className="text-sm whitespace-nowrap">Expires in:</Label>
+                    <Select value={selectedExpiration} onValueChange={setSelectedExpiration}>
+                      <SelectTrigger id="expiration" className="w-[140px]">
+                        <SelectValue placeholder="Select time" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 hour</SelectItem>
+                        <SelectItem value="24">24 hours</SelectItem>
+                        <SelectItem value="168">7 days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button onClick={handleGenerateCode} disabled={generatingCode}>
+                    {generatingCode ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Key className="w-4 h-4 mr-2" />
+                        Generate Code
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
