@@ -21,11 +21,31 @@ export interface StudentParentLink {
   };
 }
 
+export interface LinkCode {
+  id: string;
+  student_id: string;
+  code: string;
+  expires_at: string;
+  used_at: string | null;
+  created_at: string;
+}
+
+// Generate a random 6-character alphanumeric code
+function generateCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Removed confusing characters like 0, O, I, 1
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
 export function useStudentParentLink() {
   const { user, userRole } = useAuth();
   const { toast } = useToast();
   const [links, setLinks] = useState<StudentParentLink[]>([]);
   const [pendingRequests, setPendingRequests] = useState<StudentParentLink[]>([]);
+  const [activeLinkCode, setActiveLinkCode] = useState<LinkCode | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchLinks = async () => {
@@ -75,6 +95,146 @@ export function useStudentParentLink() {
       console.error('Error fetching links:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchActiveLinkCode = async () => {
+    if (!user || userRole !== 'student') return;
+
+    try {
+      const { data, error } = await supabase
+        .from('student_link_codes')
+        .select('*')
+        .eq('student_id', user.id)
+        .is('used_at', null)
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      setActiveLinkCode(data as LinkCode | null);
+    } catch (error) {
+      console.error('Error fetching link code:', error);
+    }
+  };
+
+  const generateLinkCode = async () => {
+    if (!user || userRole !== 'student') {
+      toast({
+        title: 'Error',
+        description: 'Only students can generate link codes',
+        variant: 'destructive',
+      });
+      return { error: 'Unauthorized' };
+    }
+
+    try {
+      const code = generateCode();
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24); // Code expires in 24 hours
+
+      const { data, error } = await supabase
+        .from('student_link_codes')
+        .insert({
+          student_id: user.id,
+          code,
+          expires_at: expiresAt.toISOString(),
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setActiveLinkCode(data as LinkCode);
+      toast({
+        title: 'Link Code Generated',
+        description: `Your code is ${code}. Share it with your parent. It expires in 24 hours.`,
+      });
+
+      return { data };
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return { error };
+    }
+  };
+
+  const useLinkCode = async (code: string) => {
+    if (!user || userRole !== 'parent') {
+      toast({
+        title: 'Error',
+        description: 'Only parents can use link codes',
+        variant: 'destructive',
+      });
+      return { error: 'Unauthorized' };
+    }
+
+    try {
+      // Find the valid code
+      const { data: linkCode, error: codeError } = await supabase
+        .from('student_link_codes')
+        .select('*')
+        .eq('code', code.toUpperCase())
+        .is('used_at', null)
+        .gt('expires_at', new Date().toISOString())
+        .single();
+
+      if (codeError || !linkCode) {
+        throw new Error('Invalid or expired link code');
+      }
+
+      // Check if link already exists
+      const { data: existingLink } = await supabase
+        .from('student_parent_links')
+        .select('id')
+        .eq('parent_id', user.id)
+        .eq('student_id', linkCode.student_id)
+        .single();
+
+      if (existingLink) {
+        throw new Error('You are already linked or have a pending request with this student');
+      }
+
+      // Create the approved link directly (since student generated the code)
+      const { error: linkError } = await supabase
+        .from('student_parent_links')
+        .insert({
+          parent_id: user.id,
+          student_id: linkCode.student_id,
+          relationship: 'parent',
+          status: 'approved',
+          linked_at: new Date().toISOString(),
+        });
+
+      if (linkError) throw linkError;
+
+      // Mark code as used
+      await supabase
+        .from('student_link_codes')
+        .update({
+          used_at: new Date().toISOString(),
+          used_by: user.id,
+        })
+        .eq('id', linkCode.id);
+
+      toast({
+        title: 'Link Successful',
+        description: 'You are now connected to your child\'s account',
+      });
+
+      fetchLinks();
+      return { data: linkCode };
+    } catch (error: any) {
+      toast({
+        title: 'Link Failed',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return { error };
     }
   };
 
@@ -183,8 +343,32 @@ export function useStudentParentLink() {
     return data?.map(l => l.student_id) || [];
   };
 
+  const revokeLinkCode = async () => {
+    if (!activeLinkCode) return;
+
+    try {
+      await supabase
+        .from('student_link_codes')
+        .delete()
+        .eq('id', activeLinkCode.id);
+
+      setActiveLinkCode(null);
+      toast({
+        title: 'Code Revoked',
+        description: 'The link code has been revoked',
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    }
+  };
+
   useEffect(() => {
     fetchLinks();
+    fetchActiveLinkCode();
 
     const channel = supabase
       .channel('parent-link-changes')
@@ -209,10 +393,14 @@ export function useStudentParentLink() {
   return {
     links,
     pendingRequests,
+    activeLinkCode,
     loading,
     requestLink,
     respondToRequest,
     getLinkedStudents,
+    generateLinkCode,
+    useLinkCode,
+    revokeLinkCode,
     refetch: fetchLinks,
   };
 }
