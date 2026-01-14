@@ -12,6 +12,7 @@ import {
   Clock,
   RefreshCw,
   Trash2,
+  History,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +32,7 @@ export function StudentLinking() {
     links, 
     pendingRequests, 
     activeLinkCode,
+    linkCodeHistory,
     loading, 
     requestLink, 
     respondToRequest,
@@ -99,6 +101,16 @@ export function StudentLinking() {
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
     return `${hours}h ${minutes}m`;
+  };
+
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   if (loading) {
@@ -284,6 +296,47 @@ export function StudentLinking() {
                 </Button>
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Link Code History (for students) */}
+      {userRole === 'student' && linkCodeHistory.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="w-4 h-4" />
+              Link Code History
+            </CardTitle>
+            <CardDescription>
+              Codes that have been used by parents
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {linkCodeHistory.map((code) => (
+              <div
+                key={code.id}
+                className="flex items-center justify-between p-4 rounded-lg border bg-muted/30"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-success/10 flex items-center justify-center">
+                    <Check className="w-5 h-5 text-success" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-medium">{code.code}</span>
+                      <Badge variant="secondary" className="text-xs">Used</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {code.used_by_profile?.full_name || code.used_by_profile?.email || 'Parent'}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right text-sm text-muted-foreground">
+                  <p>{code.used_at && formatDate(code.used_at)}</p>
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}
