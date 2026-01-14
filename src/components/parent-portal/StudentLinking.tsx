@@ -7,6 +7,11 @@ import {
   Mail,
   Loader2,
   Link2,
+  Key,
+  Copy,
+  Clock,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,15 +19,30 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStudentParentLink } from '@/hooks/useStudentParentLink';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 
 export function StudentLinking() {
   const { userRole } = useAuth();
-  const { links, pendingRequests, loading, requestLink, respondToRequest } = useStudentParentLink();
+  const { toast } = useToast();
+  const { 
+    links, 
+    pendingRequests, 
+    activeLinkCode,
+    loading, 
+    requestLink, 
+    respondToRequest,
+    generateLinkCode,
+    useLinkCode,
+    revokeLinkCode,
+  } = useStudentParentLink();
   const [studentEmail, setStudentEmail] = useState('');
+  const [linkCode, setLinkCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
 
   const handleRequestLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,8 +58,47 @@ export function StudentLinking() {
     }
   };
 
+  const handleUseLinkCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!linkCode.trim()) return;
+
+    setSubmitting(true);
+    const result = await useLinkCode(linkCode);
+    setSubmitting(false);
+
+    if (!result.error) {
+      setLinkCode('');
+      setDialogOpen(false);
+    }
+  };
+
+  const handleGenerateCode = async () => {
+    setGeneratingCode(true);
+    await generateLinkCode();
+    setGeneratingCode(false);
+  };
+
+  const handleCopyCode = () => {
+    if (activeLinkCode) {
+      navigator.clipboard.writeText(activeLinkCode.code);
+      toast({
+        title: 'Copied!',
+        description: 'Link code copied to clipboard',
+      });
+    }
+  };
+
   const handleRespond = async (linkId: string, approve: boolean) => {
     await respondToRequest(linkId, approve);
+  };
+
+  const getTimeRemaining = (expiresAt: string) => {
+    const now = new Date();
+    const expires = new Date(expiresAt);
+    const diff = expires.getTime() - now.getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    return `${hours}h ${minutes}m`;
   };
 
   if (loading) {
@@ -78,40 +137,156 @@ export function StudentLinking() {
               <DialogHeader>
                 <DialogTitle>Link to Student Account</DialogTitle>
                 <DialogDescription>
-                  Enter your child's email address to send a link request.
-                  They will need to approve it.
+                  Use a link code from your child or enter their email address.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleRequestLink} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="studentEmail">Student Email</Label>
-                  <Input
-                    id="studentEmail"
-                    type="email"
-                    placeholder="student@example.com"
-                    value={studentEmail}
-                    onChange={(e) => setStudentEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <Button type="submit" disabled={submitting} className="w-full">
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Sending Request...
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="w-4 h-4 mr-2" />
-                      Send Link Request
-                    </>
-                  )}
-                </Button>
-              </form>
+              <Tabs defaultValue="code" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="code">
+                    <Key className="w-4 h-4 mr-2" />
+                    Use Code
+                  </TabsTrigger>
+                  <TabsTrigger value="email">
+                    <Mail className="w-4 h-4 mr-2" />
+                    By Email
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="code" className="space-y-4 mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    Ask your child to generate a link code from their account and enter it below.
+                  </p>
+                  <form onSubmit={handleUseLinkCode} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="linkCode">Link Code</Label>
+                      <Input
+                        id="linkCode"
+                        type="text"
+                        placeholder="Enter 6-character code"
+                        value={linkCode}
+                        onChange={(e) => setLinkCode(e.target.value.toUpperCase())}
+                        maxLength={6}
+                        className="text-center text-2xl font-mono tracking-widest uppercase"
+                        required
+                      />
+                    </div>
+                    <Button type="submit" disabled={submitting || linkCode.length !== 6} className="w-full">
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Linking...
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-4 h-4 mr-2" />
+                          Link Account
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </TabsContent>
+                <TabsContent value="email" className="space-y-4 mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    Enter your child's email to send a link request. They will need to approve it.
+                  </p>
+                  <form onSubmit={handleRequestLink} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="studentEmail">Student Email</Label>
+                      <Input
+                        id="studentEmail"
+                        type="email"
+                        placeholder="student@example.com"
+                        value={studentEmail}
+                        onChange={(e) => setStudentEmail(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <Button type="submit" disabled={submitting} className="w-full">
+                      {submitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Sending Request...
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="w-4 h-4 mr-2" />
+                          Send Link Request
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </TabsContent>
+              </Tabs>
             </DialogContent>
           </Dialog>
         )}
       </div>
+
+      {/* Link Code Section (for students) */}
+      {userRole === 'student' && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Key className="w-4 h-4" />
+              Link Code
+            </CardTitle>
+            <CardDescription>
+              Generate a code to share with your parent for instant linking
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {activeLinkCode ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-center gap-4 p-6 rounded-lg bg-primary/5 border-2 border-dashed border-primary/20">
+                  <div className="text-center">
+                    <p className="text-4xl font-mono font-bold tracking-widest text-primary">
+                      {activeLinkCode.code}
+                    </p>
+                    <div className="flex items-center justify-center gap-2 mt-2 text-sm text-muted-foreground">
+                      <Clock className="w-4 h-4" />
+                      <span>Expires in {getTimeRemaining(activeLinkCode.expires_at)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" className="flex-1" onClick={handleCopyCode}>
+                    <Copy className="w-4 h-4 mr-2" />
+                    Copy Code
+                  </Button>
+                  <Button variant="outline" onClick={handleGenerateCode} disabled={generatingCode}>
+                    <RefreshCw className={`w-4 h-4 mr-2 ${generatingCode ? 'animate-spin' : ''}`} />
+                    New Code
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={revokeLinkCode}>
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </Button>
+                </div>
+                <p className="text-xs text-center text-muted-foreground">
+                  Share this code with your parent. They can use it to link their account instantly.
+                </p>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <p className="text-sm text-muted-foreground mb-4">
+                  Generate a link code to share with your parent for instant account linking
+                </p>
+                <Button onClick={handleGenerateCode} disabled={generatingCode}>
+                  {generatingCode ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Key className="w-4 h-4 mr-2" />
+                      Generate Link Code
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pending Requests (for students) */}
       {userRole === 'student' && pendingRequests.length > 0 && (
@@ -213,6 +388,11 @@ export function StudentLinking() {
               {userRole === 'parent' && (
                 <p className="text-sm mt-1">
                   Click "Link Student" to connect with your child's account
+                </p>
+              )}
+              {userRole === 'student' && (
+                <p className="text-sm mt-1">
+                  Generate a link code above to share with your parent
                 </p>
               )}
             </div>
