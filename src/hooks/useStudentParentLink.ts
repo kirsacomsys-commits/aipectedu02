@@ -160,7 +160,7 @@ export function useStudentParentLink() {
     }
   };
 
-  const generateLinkCode = async () => {
+  const generateLinkCode = async (expirationHours: number = 24) => {
     if (!user || userRole !== 'student') {
       toast({
         title: 'Error',
@@ -173,7 +173,7 @@ export function useStudentParentLink() {
     try {
       const code = generateCode();
       const expiresAt = new Date();
-      expiresAt.setHours(expiresAt.getHours() + 24); // Code expires in 24 hours
+      expiresAt.setHours(expiresAt.getHours() + expirationHours);
 
       const { data, error } = await supabase
         .from('student_link_codes')
@@ -188,9 +188,16 @@ export function useStudentParentLink() {
       if (error) throw error;
 
       setActiveLinkCode(data as LinkCode);
+      
+      const expirationText = expirationHours === 1 
+        ? '1 hour' 
+        : expirationHours === 24 
+          ? '24 hours' 
+          : `${expirationHours / 24} days`;
+      
       toast({
         title: 'Link Code Generated',
-        description: `Your code is ${code}. Share it with your parent. It expires in 24 hours.`,
+        description: `Your code is ${code}. Share it with your parent. It expires in ${expirationText}.`,
       });
 
       return { data };
