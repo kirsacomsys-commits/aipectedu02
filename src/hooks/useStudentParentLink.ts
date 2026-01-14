@@ -27,7 +27,12 @@ export interface LinkCode {
   code: string;
   expires_at: string;
   used_at: string | null;
+  used_by: string | null;
   created_at: string;
+  used_by_profile?: {
+    full_name: string | null;
+    email: string;
+  } | null;
 }
 
 // Generate a random 6-character alphanumeric code
@@ -46,6 +51,7 @@ export function useStudentParentLink() {
   const [links, setLinks] = useState<StudentParentLink[]>([]);
   const [pendingRequests, setPendingRequests] = useState<StudentParentLink[]>([]);
   const [activeLinkCode, setActiveLinkCode] = useState<LinkCode | null>(null);
+  const [linkCodeHistory, setLinkCodeHistory] = useState<LinkCode[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchLinks = async () => {
@@ -116,6 +122,41 @@ export function useStudentParentLink() {
       setActiveLinkCode(data as LinkCode | null);
     } catch (error) {
       console.error('Error fetching link code:', error);
+    }
+  };
+
+  const fetchLinkCodeHistory = async () => {
+    if (!user || userRole !== 'student') return;
+
+    try {
+      const { data, error } = await supabase
+        .from('student_link_codes')
+        .select('*')
+        .eq('student_id', user.id)
+        .not('used_at', 'is', null)
+        .order('used_at', { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+
+      // Fetch profile data for each used code
+      const codesWithProfiles = await Promise.all(
+        (data || []).map(async (code) => {
+          if (code.used_by) {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('full_name, email')
+              .eq('user_id', code.used_by)
+              .single();
+            return { ...code, used_by_profile: profile };
+          }
+          return code;
+        })
+      );
+
+      setLinkCodeHistory(codesWithProfiles as LinkCode[]);
+    } catch (error) {
+      console.error('Error fetching link code history:', error);
     }
   };
 
@@ -369,6 +410,7 @@ export function useStudentParentLink() {
   useEffect(() => {
     fetchLinks();
     fetchActiveLinkCode();
+    fetchLinkCodeHistory();
 
     const channel = supabase
       .channel('parent-link-changes')
@@ -393,6 +435,7 @@ export function useStudentParentLink() {
   return {
     links,
     pendingRequests,
+    linkCodeHistory,
     activeLinkCode,
     loading,
     requestLink,
