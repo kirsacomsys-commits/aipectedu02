@@ -935,7 +935,9 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
+          max_uses: number | null
           student_id: string
+          use_count: number
           used_at: string | null
           used_by: string | null
         }
@@ -944,7 +946,9 @@ export type Database = {
           created_at?: string
           expires_at: string
           id?: string
+          max_uses?: number | null
           student_id: string
+          use_count?: number
           used_at?: string | null
           used_by?: string | null
         }
@@ -953,7 +957,9 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          max_uses?: number | null
           student_id?: string
+          use_count?: number
           used_at?: string | null
           used_by?: string | null
         }

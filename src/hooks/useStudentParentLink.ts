@@ -29,6 +29,8 @@ export interface LinkCode {
   used_at: string | null;
   used_by: string | null;
   created_at: string;
+  max_uses: number | null;
+  use_count: number;
   used_by_profile?: {
     full_name: string | null;
     email: string;
@@ -119,7 +121,13 @@ export function useStudentParentLink() {
         .maybeSingle();
 
       if (error) throw error;
-      setActiveLinkCode(data as LinkCode | null);
+      
+      // Check if max uses has been reached
+      if (data && data.max_uses !== null && data.use_count >= data.max_uses) {
+        setActiveLinkCode(null);
+      } else {
+        setActiveLinkCode(data as LinkCode | null);
+      }
     } catch (error) {
       console.error('Error fetching link code:', error);
     }
@@ -160,7 +168,7 @@ export function useStudentParentLink() {
     }
   };
 
-  const generateLinkCode = async (expirationHours: number = 24) => {
+  const generateLinkCode = async (expirationHours: number = 24, maxUses: number | null = null) => {
     if (!user || userRole !== 'student') {
       toast({
         title: 'Error',
@@ -181,6 +189,8 @@ export function useStudentParentLink() {
           student_id: user.id,
           code,
           expires_at: expiresAt.toISOString(),
+          max_uses: maxUses,
+          use_count: 0,
         })
         .select()
         .single();
@@ -194,10 +204,12 @@ export function useStudentParentLink() {
         : expirationHours === 24 
           ? '24 hours' 
           : `${expirationHours / 24} days`;
+
+      const usesText = maxUses ? ` It can be used ${maxUses} time${maxUses > 1 ? 's' : ''}.` : '';
       
       toast({
         title: 'Link Code Generated',
-        description: `Your code is ${code}. Share it with your parent. It expires in ${expirationText}.`,
+        description: `Your code is ${code}. Share it with your parent. It expires in ${expirationText}.${usesText}`,
       });
 
       return { data };
@@ -235,6 +247,11 @@ export function useStudentParentLink() {
         throw new Error('Invalid or expired link code');
       }
 
+      // Check if max uses has been reached
+      if (linkCode.max_uses !== null && linkCode.use_count >= linkCode.max_uses) {
+        throw new Error('This link code has reached its maximum number of uses');
+      }
+
       // Check if link already exists
       const { data: existingLink } = await supabase
         .from('student_parent_links')
@@ -260,12 +277,16 @@ export function useStudentParentLink() {
 
       if (linkError) throw linkError;
 
-      // Mark code as used
+      // Increment use count and potentially mark as fully used
+      const newUseCount = (linkCode.use_count || 0) + 1;
+      const isFullyUsed = linkCode.max_uses !== null && newUseCount >= linkCode.max_uses;
+
       await supabase
         .from('student_link_codes')
         .update({
-          used_at: new Date().toISOString(),
-          used_by: user.id,
+          use_count: newUseCount,
+          used_at: isFullyUsed ? new Date().toISOString() : null,
+          used_by: isFullyUsed ? user.id : null,
         })
         .eq('id', linkCode.id);
 
