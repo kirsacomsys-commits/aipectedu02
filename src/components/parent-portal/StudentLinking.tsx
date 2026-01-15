@@ -14,6 +14,7 @@ import {
   Trash2,
   History,
   Timer,
+  Hash,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,6 +50,7 @@ export function StudentLinking() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [selectedExpiration, setSelectedExpiration] = useState('24');
+  const [selectedMaxUses, setSelectedMaxUses] = useState('unlimited');
   const [extendingCode, setExtendingCode] = useState(false);
   const [selectedExtension, setSelectedExtension] = useState('24');
 
@@ -82,7 +84,8 @@ export function StudentLinking() {
 
   const handleGenerateCode = async () => {
     setGeneratingCode(true);
-    await generateLinkCode(parseInt(selectedExpiration));
+    const maxUses = selectedMaxUses === 'unlimited' ? null : parseInt(selectedMaxUses);
+    await generateLinkCode(parseInt(selectedExpiration), maxUses);
     setGeneratingCode(false);
   };
 
@@ -265,9 +268,19 @@ export function StudentLinking() {
                     <p className="text-4xl font-mono font-bold tracking-widest text-primary">
                       {activeLinkCode.code}
                     </p>
-                    <div className="flex items-center justify-center gap-2 mt-2 text-sm text-muted-foreground">
-                      <Clock className="w-4 h-4" />
-                      <span>Expires in {getTimeRemaining(activeLinkCode.expires_at)}</span>
+                    <div className="flex flex-wrap items-center justify-center gap-4 mt-2 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" />
+                        <span>Expires in {getTimeRemaining(activeLinkCode.expires_at)}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Hash className="w-4 h-4" />
+                        <span>
+                          {activeLinkCode.max_uses 
+                            ? `${activeLinkCode.use_count}/${activeLinkCode.max_uses} uses`
+                            : 'Unlimited uses'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -321,33 +334,51 @@ export function StudentLinking() {
                 <p className="text-sm text-muted-foreground text-center">
                   Generate a link code to share with your parent for instant account linking
                 </p>
-                <div className="flex flex-col sm:flex-row items-center gap-3 justify-center">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="expiration" className="text-sm whitespace-nowrap">Expires in:</Label>
-                    <Select value={selectedExpiration} onValueChange={setSelectedExpiration}>
-                      <SelectTrigger id="expiration" className="w-[140px]">
-                        <SelectValue placeholder="Select time" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 hour</SelectItem>
-                        <SelectItem value="24">24 hours</SelectItem>
-                        <SelectItem value="168">7 days</SelectItem>
-                      </SelectContent>
-                    </Select>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row items-center gap-3 justify-center">
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="expiration" className="text-sm whitespace-nowrap">Expires in:</Label>
+                      <Select value={selectedExpiration} onValueChange={setSelectedExpiration}>
+                        <SelectTrigger id="expiration" className="w-[140px]">
+                          <SelectValue placeholder="Select time" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">1 hour</SelectItem>
+                          <SelectItem value="24">24 hours</SelectItem>
+                          <SelectItem value="168">7 days</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="maxUses" className="text-sm whitespace-nowrap">Max uses:</Label>
+                      <Select value={selectedMaxUses} onValueChange={setSelectedMaxUses}>
+                        <SelectTrigger id="maxUses" className="w-[140px]">
+                          <SelectValue placeholder="Select limit" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">1 use</SelectItem>
+                          <SelectItem value="2">2 uses</SelectItem>
+                          <SelectItem value="5">5 uses</SelectItem>
+                          <SelectItem value="unlimited">Unlimited</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <Button onClick={handleGenerateCode} disabled={generatingCode}>
-                    {generatingCode ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <Key className="w-4 h-4 mr-2" />
-                        Generate Code
-                      </>
-                    )}
-                  </Button>
+                  <div className="flex justify-center">
+                    <Button onClick={handleGenerateCode} disabled={generatingCode}>
+                      {generatingCode ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Key className="w-4 h-4 mr-2" />
+                          Generate Code
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
