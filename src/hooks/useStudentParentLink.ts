@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useEmailNotifications } from '@/hooks/useEmailNotifications';
 
 export interface StudentParentLink {
   id: string;
@@ -50,6 +51,7 @@ function generateCode(): string {
 export function useStudentParentLink() {
   const { user, userRole } = useAuth();
   const { toast } = useToast();
+  const { sendLinkCodeGenerated } = useEmailNotifications();
   const [links, setLinks] = useState<StudentParentLink[]>([]);
   const [pendingRequests, setPendingRequests] = useState<StudentParentLink[]>([]);
   const [activeLinkCode, setActiveLinkCode] = useState<LinkCode | null>(null);
@@ -168,7 +170,7 @@ export function useStudentParentLink() {
     }
   };
 
-  const generateLinkCode = async (expirationHours: number = 24, maxUses: number | null = null) => {
+  const generateLinkCode = async (expirationHours: number = 24, maxUses: number | null = null, parentEmail?: string) => {
     if (!user || userRole !== 'student') {
       toast({
         title: 'Error',
@@ -211,6 +213,30 @@ export function useStudentParentLink() {
         title: 'Link Code Generated',
         description: `Your code is ${code}. Share it with your parent. It expires in ${expirationText}.${usesText}`,
       });
+
+      // Send email notification to parent if email provided
+      if (parentEmail) {
+        // Get student's name from profile
+        const { data: studentProfile } = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('user_id', user.id)
+          .single();
+
+        const studentName = studentProfile?.full_name || 'Your child';
+        
+        await sendLinkCodeGenerated({
+          student_name: studentName,
+          link_code: code,
+          expires_at: expiresAt.toLocaleString(),
+          max_uses: maxUses,
+        }, undefined, parentEmail);
+
+        toast({
+          title: 'Email Sent',
+          description: `Link code sent to ${parentEmail}`,
+        });
+      }
 
       return { data };
     } catch (error: any) {
