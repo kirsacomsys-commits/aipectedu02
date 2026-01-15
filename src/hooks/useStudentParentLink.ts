@@ -414,6 +414,46 @@ export function useStudentParentLink() {
     }
   };
 
+  const extendLinkCode = async (additionalHours: number) => {
+    if (!activeLinkCode) return;
+
+    try {
+      const currentExpiry = new Date(activeLinkCode.expires_at);
+      const newExpiry = new Date(currentExpiry.getTime() + additionalHours * 60 * 60 * 1000);
+
+      const { data, error } = await supabase
+        .from('student_link_codes')
+        .update({ expires_at: newExpiry.toISOString() })
+        .eq('id', activeLinkCode.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setActiveLinkCode(data as LinkCode);
+
+      const extensionText = additionalHours === 1 
+        ? '1 hour' 
+        : additionalHours === 24 
+          ? '24 hours' 
+          : `${additionalHours / 24} days`;
+
+      toast({
+        title: 'Expiration Extended',
+        description: `Code expiration extended by ${extensionText}`,
+      });
+
+      return { data };
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return { error };
+    }
+  };
+
   useEffect(() => {
     fetchLinks();
     fetchActiveLinkCode();
@@ -451,6 +491,7 @@ export function useStudentParentLink() {
     generateLinkCode,
     useLinkCode,
     revokeLinkCode,
+    extendLinkCode,
     refetch: fetchLinks,
   };
 }

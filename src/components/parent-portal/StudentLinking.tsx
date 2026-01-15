@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Trash2,
   History,
+  Timer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,7 @@ export function StudentLinking() {
     generateLinkCode,
     useLinkCode,
     revokeLinkCode,
+    extendLinkCode,
   } = useStudentParentLink();
   const [studentEmail, setStudentEmail] = useState('');
   const [linkCode, setLinkCode] = useState('');
@@ -47,6 +49,8 @@ export function StudentLinking() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [selectedExpiration, setSelectedExpiration] = useState('24');
+  const [extendingCode, setExtendingCode] = useState(false);
+  const [selectedExtension, setSelectedExtension] = useState('24');
 
   const handleRequestLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +84,12 @@ export function StudentLinking() {
     setGeneratingCode(true);
     await generateLinkCode(parseInt(selectedExpiration));
     setGeneratingCode(false);
+  };
+
+  const handleExtendCode = async () => {
+    setExtendingCode(true);
+    await extendLinkCode(parseInt(selectedExtension));
+    setExtendingCode(false);
   };
 
   const handleCopyCode = () => {
@@ -272,6 +282,34 @@ export function StudentLinking() {
                   </Button>
                   <Button variant="ghost" size="icon" onClick={revokeLinkCode}>
                     <Trash2 className="w-4 h-4 text-destructive" />
+                  </Button>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center gap-3 justify-center pt-2 border-t">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="extension" className="text-sm whitespace-nowrap">Extend by:</Label>
+                    <Select value={selectedExtension} onValueChange={setSelectedExtension}>
+                      <SelectTrigger id="extension" className="w-[140px]">
+                        <SelectValue placeholder="Select time" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 hour</SelectItem>
+                        <SelectItem value="24">24 hours</SelectItem>
+                        <SelectItem value="168">7 days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button variant="secondary" onClick={handleExtendCode} disabled={extendingCode}>
+                    {extendingCode ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Extending...
+                      </>
+                    ) : (
+                      <>
+                        <Timer className="w-4 h-4 mr-2" />
+                        Extend Time
+                      </>
+                    )}
                   </Button>
                 </div>
                 <p className="text-xs text-center text-muted-foreground">
