@@ -46,6 +46,7 @@ export function StudentLinking() {
   } = useStudentParentLink();
   const [studentEmail, setStudentEmail] = useState('');
   const [linkCode, setLinkCode] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
@@ -85,7 +86,9 @@ export function StudentLinking() {
   const handleGenerateCode = async () => {
     setGeneratingCode(true);
     const maxUses = selectedMaxUses === 'unlimited' ? null : parseInt(selectedMaxUses);
-    await generateLinkCode(parseInt(selectedExpiration), maxUses);
+    const emailToSend = parentEmail.trim() || undefined;
+    await generateLinkCode(parseInt(selectedExpiration), maxUses, emailToSend);
+    setParentEmail('');
     setGeneratingCode(false);
   };
 
@@ -363,6 +366,21 @@ export function StudentLinking() {
                         </SelectContent>
                       </Select>
                     </div>
+                  </div>
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="flex items-center gap-2 w-full max-w-sm">
+                      <Mail className="w-4 h-4 text-muted-foreground" />
+                      <Input
+                        type="email"
+                        placeholder="Parent's email (optional)"
+                        value={parentEmail}
+                        onChange={(e) => setParentEmail(e.target.value)}
+                        className="flex-1"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Enter an email to automatically send the code to your parent
+                    </p>
                   </div>
                   <div className="flex justify-center">
                     <Button onClick={handleGenerateCode} disabled={generatingCode}>

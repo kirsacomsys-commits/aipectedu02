@@ -14,7 +14,8 @@ type NotificationType =
   | 'assignment_due' 
   | 'quiz_available' 
   | 'announcement' 
-  | 'fee_reminder';
+  | 'fee_reminder'
+  | 'link_code_generated';
 
 interface NotificationData {
   [key: string]: any;
@@ -49,7 +50,8 @@ export function useEmailNotifications() {
       assignment_due: 'assignments',
       quiz_available: 'quizzes',
       announcement: 'announcements',
-      fee_reminder: 'fees'
+      fee_reminder: 'fees',
+      link_code_generated: 'announcements'
     };
 
     const preferenceKey = typeToPreferenceMap[type];
@@ -164,6 +166,15 @@ export function useEmailNotifications() {
     return sendNotification('fee_reminder', data, userId, email);
   }, [sendNotification]);
 
+  const sendLinkCodeGenerated = useCallback((data: {
+    student_name: string;
+    link_code: string;
+    expires_at: string;
+    max_uses?: number | null;
+  }, userId?: string, email?: string) => {
+    return sendNotification('link_code_generated', data, userId, email);
+  }, [sendNotification]);
+
   return {
     sendNotification,
     sendGradeUpdate,
@@ -173,6 +184,7 @@ export function useEmailNotifications() {
     sendAssignmentDue,
     sendQuizAvailable,
     sendAnnouncement,
-    sendFeeReminder
+    sendFeeReminder,
+    sendLinkCodeGenerated
   };
 }

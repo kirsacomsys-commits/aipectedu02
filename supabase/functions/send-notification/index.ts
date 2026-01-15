@@ -7,7 +7,7 @@ const corsHeaders = {
 };
 
 interface NotificationRequest {
-  type: 'grade_update' | 'course_published' | 'attendance_alert' | 'course_completed' | 'badge_earned' | 'leaderboard_top' | 'event_reminder' | 'assignment_due' | 'quiz_available' | 'announcement' | 'fee_reminder';
+  type: 'grade_update' | 'course_published' | 'attendance_alert' | 'course_completed' | 'badge_earned' | 'leaderboard_top' | 'event_reminder' | 'assignment_due' | 'quiz_available' | 'announcement' | 'fee_reminder' | 'link_code_generated';
   user_id?: string;
   user_email?: string;
   data: Record<string, any>;
@@ -303,6 +303,39 @@ const handler = async (req: Request): Promise<Response> => {
                 ${data.description ? `<p style="margin: 15px 0 0; color: #6b7280;">${data.description}</p>` : ''}
               </div>
               <p>Please ensure timely payment to avoid any late fees.</p>
+              <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
+            </div>
+          </div>
+        `;
+        break;
+
+      case "link_code_generated":
+        subject = `🔗 ${data.student_name} has shared a link code with you`;
+        htmlContent = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
+              <span style="font-size: 48px; display: block; margin-bottom: 10px;">🔗</span>
+              <h1 style="margin: 0; font-size: 24px;">Parent Link Code</h1>
+            </div>
+            <div style="padding: 30px;">
+              <p>Hello,</p>
+              <p><strong>${data.student_name}</strong> has generated a link code to connect you to their academic account.</p>
+              <div style="background: #f0fdf4; padding: 25px; border-radius: 12px; margin: 20px 0; text-align: center; border: 2px solid #10b981;">
+                <p style="margin: 0 0 10px; color: #666; font-size: 14px;">Your Link Code:</p>
+                <p style="font-size: 36px; font-weight: bold; color: #059669; margin: 0; letter-spacing: 4px;">${data.link_code}</p>
+              </div>
+              <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p style="margin: 0; color: #92400e;">
+                  <strong>⏱️ Expires:</strong> ${data.expires_at}
+                </p>
+                ${data.max_uses ? `<p style="margin: 8px 0 0; color: #92400e;"><strong>📊 Max Uses:</strong> ${data.max_uses}</p>` : ''}
+              </div>
+              <p>To link your account:</p>
+              <ol style="color: #374151; line-height: 1.8;">
+                <li>Log in to the Parent Portal</li>
+                <li>Go to "Link Student"</li>
+                <li>Enter the code above</li>
+              </ol>
               <p style="color: #666; margin-top: 30px;">— The Academic Team</p>
             </div>
           </div>
