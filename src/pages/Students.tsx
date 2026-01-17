@@ -45,6 +45,7 @@ import { useStudents, Student } from "@/hooks/useStudents";
 import { AddStudentDialog } from "@/components/students/AddStudentDialog";
 import { StudentIdCard } from "@/components/students/StudentIdCard";
 import { StudentEnrollmentDialog } from "@/components/students/StudentEnrollmentDialog";
+import { BulkStudentImportDialog } from "@/components/students/BulkStudentImportDialog";
 
 export default function Students() {
   const { students, loading, refetch } = useStudents();
@@ -91,6 +92,7 @@ export default function Students() {
             <Download className="w-4 h-4" />
             Export
           </Button>
+          <BulkStudentImportDialog onSuccess={refetch} />
           <AddStudentDialog onSuccess={refetch} />
         </div>
       </div>
