@@ -12,6 +12,7 @@ import {
   QrCode,
   IdCard,
   Loader2,
+  GraduationCap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,16 +41,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStudents } from "@/hooks/useStudents";
+import { useStudents, Student } from "@/hooks/useStudents";
+import { AddStudentDialog } from "@/components/students/AddStudentDialog";
+import { StudentIdCard } from "@/components/students/StudentIdCard";
+import { StudentEnrollmentDialog } from "@/components/students/StudentEnrollmentDialog";
 
 export default function Students() {
-  const { students, loading } = useStudents();
+  const { students, loading, refetch } = useStudents();
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [idCardOpen, setIdCardOpen] = useState(false);
+  const [enrollmentOpen, setEnrollmentOpen] = useState(false);
 
   const filteredStudents = students.filter(student =>
     student.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     student.email?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const handleGenerateIdCard = (student: Student) => {
+    setSelectedStudent(student);
+    setIdCardOpen(true);
+  };
+
+  const handleEnrollStudent = (student: Student) => {
+    setSelectedStudent(student);
+    setEnrollmentOpen(true);
+  };
 
   if (loading) {
     return (
@@ -74,10 +91,7 @@ export default function Students() {
             <Download className="w-4 h-4" />
             Export
           </Button>
-          <Button className="gap-2" variant="gradient">
-            <Plus className="w-4 h-4" />
-            Add Student
-          </Button>
+          <AddStudentDialog onSuccess={refetch} />
         </div>
       </div>
 
@@ -215,8 +229,11 @@ export default function Students() {
                       <DropdownMenuItem>
                         <Edit className="w-4 h-4 mr-2" /> Edit Details
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleGenerateIdCard(student)}>
                         <IdCard className="w-4 h-4 mr-2" /> Generate ID Card
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleEnrollStudent(student)}>
+                        <GraduationCap className="w-4 h-4 mr-2" /> Enroll in Course
                       </DropdownMenuItem>
                       <DropdownMenuItem>
                         <QrCode className="w-4 h-4 mr-2" /> View QR Code
@@ -237,6 +254,19 @@ export default function Students() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Dialogs */}
+      <StudentIdCard
+        student={selectedStudent}
+        open={idCardOpen}
+        onOpenChange={setIdCardOpen}
+      />
+      <StudentEnrollmentDialog
+        student={selectedStudent}
+        open={enrollmentOpen}
+        onOpenChange={setEnrollmentOpen}
+        onSuccess={refetch}
+      />
     </div>
   );
 }
