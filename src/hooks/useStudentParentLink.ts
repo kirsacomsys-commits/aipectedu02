@@ -32,6 +32,7 @@ export interface LinkCode {
   created_at: string;
   max_uses: number | null;
   use_count: number;
+  sent_to_email: string | null;
   used_by_profile?: {
     full_name: string | null;
     email: string;
@@ -193,6 +194,7 @@ export function useStudentParentLink() {
           expires_at: expiresAt.toISOString(),
           max_uses: maxUses,
           use_count: 0,
+          sent_to_email: parentEmail || null,
         })
         .select()
         .single();
