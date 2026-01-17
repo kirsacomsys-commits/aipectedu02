@@ -936,6 +936,7 @@ export type Database = {
           expires_at: string
           id: string
           max_uses: number | null
+          sent_to_email: string | null
           student_id: string
           use_count: number
           used_at: string | null
@@ -947,6 +948,7 @@ export type Database = {
           expires_at: string
           id?: string
           max_uses?: number | null
+          sent_to_email?: string | null
           student_id: string
           use_count?: number
           used_at?: string | null
@@ -958,6 +960,7 @@ export type Database = {
           expires_at?: string
           id?: string
           max_uses?: number | null
+          sent_to_email?: string | null
           student_id?: string
           use_count?: number
           used_at?: string | null
