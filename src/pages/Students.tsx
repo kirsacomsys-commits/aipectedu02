@@ -3,7 +3,6 @@ import {
   Search,
   Filter,
   Download,
-  Plus,
   MoreHorizontal,
   Eye,
   Edit,
@@ -46,6 +45,10 @@ import { AddStudentDialog } from "@/components/students/AddStudentDialog";
 import { StudentIdCard } from "@/components/students/StudentIdCard";
 import { StudentEnrollmentDialog } from "@/components/students/StudentEnrollmentDialog";
 import { BulkStudentImportDialog } from "@/components/students/BulkStudentImportDialog";
+import { StudentQRCodeDialog } from "@/components/students/StudentQRCodeDialog";
+import { EditStudentDialog } from "@/components/students/EditStudentDialog";
+import { exportStudentsToCSV } from "@/utils/exportStudents";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Students() {
   const { students, loading, refetch } = useStudents();
@@ -53,6 +56,9 @@ export default function Students() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
+  const [qrCodeOpen, setQrCodeOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const { toast } = useToast();
 
   const filteredStudents = students.filter(student =>
     student.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -67,6 +73,32 @@ export default function Students() {
   const handleEnrollStudent = (student: Student) => {
     setSelectedStudent(student);
     setEnrollmentOpen(true);
+  };
+
+  const handleViewQRCode = (student: Student) => {
+    setSelectedStudent(student);
+    setQrCodeOpen(true);
+  };
+
+  const handleEditStudent = (student: Student) => {
+    setSelectedStudent(student);
+    setEditOpen(true);
+  };
+
+  const handleExport = () => {
+    if (filteredStudents.length === 0) {
+      toast({
+        title: "No students to export",
+        description: "There are no students matching your current filters",
+        variant: "destructive",
+      });
+      return;
+    }
+    exportStudentsToCSV(filteredStudents);
+    toast({
+      title: "Export complete",
+      description: `Exported ${filteredStudents.length} students to CSV`,
+    });
   };
 
   if (loading) {
@@ -88,7 +120,7 @@ export default function Students() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-2">
+          <Button variant="outline" className="gap-2" onClick={handleExport}>
             <Download className="w-4 h-4" />
             Export
           </Button>
@@ -228,7 +260,7 @@ export default function Students() {
                       <DropdownMenuItem>
                         <Eye className="w-4 h-4 mr-2" /> View Profile
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleEditStudent(student)}>
                         <Edit className="w-4 h-4 mr-2" /> Edit Details
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleGenerateIdCard(student)}>
@@ -237,7 +269,7 @@ export default function Students() {
                       <DropdownMenuItem onClick={() => handleEnrollStudent(student)}>
                         <GraduationCap className="w-4 h-4 mr-2" /> Enroll in Course
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleViewQRCode(student)}>
                         <QrCode className="w-4 h-4 mr-2" /> View QR Code
                       </DropdownMenuItem>
                       <DropdownMenuItem>
@@ -267,6 +299,17 @@ export default function Students() {
         student={selectedStudent}
         open={enrollmentOpen}
         onOpenChange={setEnrollmentOpen}
+        onSuccess={refetch}
+      />
+      <StudentQRCodeDialog
+        student={selectedStudent}
+        open={qrCodeOpen}
+        onOpenChange={setQrCodeOpen}
+      />
+      <EditStudentDialog
+        student={selectedStudent}
+        open={editOpen}
+        onOpenChange={setEditOpen}
         onSuccess={refetch}
       />
     </div>
