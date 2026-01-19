@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   Filter,
@@ -47,17 +48,20 @@ import { StudentEnrollmentDialog } from "@/components/students/StudentEnrollment
 import { BulkStudentImportDialog } from "@/components/students/BulkStudentImportDialog";
 import { StudentQRCodeDialog } from "@/components/students/StudentQRCodeDialog";
 import { EditStudentDialog } from "@/components/students/EditStudentDialog";
+import { DeleteStudentDialog } from "@/components/students/DeleteStudentDialog";
 import { exportStudentsToCSV } from "@/utils/exportStudents";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Students() {
   const { students, loading, refetch } = useStudents();
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
   const [qrCodeOpen, setQrCodeOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const { toast } = useToast();
 
   const filteredStudents = students.filter(student =>
@@ -257,7 +261,7 @@ export default function Students() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => navigate(`/students/${student.id}`)}>
                         <Eye className="w-4 h-4 mr-2" /> View Profile
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleEditStudent(student)}>
@@ -276,7 +280,13 @@ export default function Students() {
                         <Fingerprint className="w-4 h-4 mr-2" /> Enroll Biometric
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-destructive">
+                      <DropdownMenuItem 
+                        className="text-destructive"
+                        onClick={() => {
+                          setSelectedStudent(student);
+                          setDeleteOpen(true);
+                        }}
+                      >
                         <Trash2 className="w-4 h-4 mr-2" /> Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -310,6 +320,12 @@ export default function Students() {
         student={selectedStudent}
         open={editOpen}
         onOpenChange={setEditOpen}
+        onSuccess={refetch}
+      />
+      <DeleteStudentDialog
+        student={selectedStudent}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
         onSuccess={refetch}
       />
     </div>

@@ -10,6 +10,7 @@ import LandingPage from "./pages/LandingPage";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
+import StudentDetail from "./pages/StudentDetail";
 import Attendance from "./pages/Attendance";
 import Fees from "./pages/Fees";
 import ParentsPortal from "./pages/ParentsPortal";
@@ -51,7 +52,7 @@ const App = () => (
             <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/students" element={<Students />} />
-              <Route path="/students/*" element={<Students />} />
+              <Route path="/students/:id" element={<StudentDetail />} />
               <Route path="/attendance" element={<Attendance />} />
               <Route path="/attendance/*" element={<Attendance />} />
               <Route path="/fees" element={<Fees />} />
