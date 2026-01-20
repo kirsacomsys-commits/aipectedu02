@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from '@/hooks/use-toast';
 import { 
   Plus, Trash2, Clock, Target, FileQuestion, 
-  CheckCircle, Play, Edit, Eye, Save, GripVertical
+  CheckCircle, Play, Edit, Eye, Save, GripVertical, FileText
 } from 'lucide-react';
 
 interface Quiz {
@@ -155,7 +155,7 @@ const QuizManagement = () => {
     }
   };
 
-  const addQuestion = async (type: 'multiple_choice' | 'short_answer') => {
+  const addQuestion = async (type: 'multiple_choice' | 'short_answer' | 'essay') => {
     if (!selectedQuiz) return;
 
     try {
@@ -166,8 +166,8 @@ const QuizManagement = () => {
           question_type: type,
           question_text: '',
           options: type === 'multiple_choice' ? ['Option A', 'Option B', 'Option C', 'Option D'] : [],
-          correct_answer: '',
-          points: 1,
+          correct_answer: type === 'essay' ? '' : '', // Essay has no "correct" answer
+          points: type === 'essay' ? 10 : 1, // Essays typically worth more
           order_index: questions.length
         });
 
@@ -223,6 +223,10 @@ const QuizManagement = () => {
               <Plus className="h-4 w-4 mr-2" />
               Short Answer
             </Button>
+            <Button variant="outline" onClick={() => addQuestion('essay')}>
+              <FileText className="h-4 w-4 mr-2" />
+              Essay
+            </Button>
           </div>
         </div>
 
@@ -268,7 +272,13 @@ const QuizManagement = () => {
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <Badge>{question.question_type === 'multiple_choice' ? 'Multiple Choice' : 'Short Answer'}</Badge>
+                          <Badge variant={question.question_type === 'essay' ? 'secondary' : 'outline'}>
+                            {question.question_type === 'multiple_choice' 
+                              ? 'Multiple Choice' 
+                              : question.question_type === 'essay' 
+                              ? 'Essay (Manual Grading)' 
+                              : 'Short Answer'}
+                          </Badge>
                           <Button variant="ghost" size="icon" onClick={() => deleteQuestion(question.id)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
@@ -308,6 +318,22 @@ const QuizManagement = () => {
                             placeholder="Enter the correct answer..."
                             className="mt-1"
                           />
+                        </div>
+                      )}
+
+                      {question.question_type === 'essay' && (
+                        <div className="space-y-2">
+                          <Label>Grading Guidelines (for instructors)</Label>
+                          <Textarea
+                            value={question.correct_answer}
+                            onChange={(e) => updateQuestion(question.id, { correct_answer: e.target.value })}
+                            placeholder="Enter grading rubric or guidelines for this essay question..."
+                            className="mt-1"
+                            rows={3}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Essay questions require manual or AI-assisted grading. These guidelines will help with grading.
+                          </p>
                         </div>
                       )}
 
