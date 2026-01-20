@@ -2,3 +2,6 @@ project_id = "tciwhozkmaiahfoishmp"
 
 [functions.send-notification]
 verify_jwt = false
+
+[functions.grade-essay]
+verify_jwt = false
