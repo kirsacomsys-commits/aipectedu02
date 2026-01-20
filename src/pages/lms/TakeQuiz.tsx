@@ -6,12 +6,13 @@ import { useAchievements } from '@/hooks/useAchievements';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Clock, CheckCircle, XCircle, AlertCircle, Trophy, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, AlertCircle, Trophy, ArrowRight, ArrowLeft, FileText } from 'lucide-react';
 
 interface Quiz {
   id: string;
@@ -57,7 +58,7 @@ const TakeQuiz = () => {
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [showResults, setShowResults] = useState(false);
-  const [results, setResults] = useState<{ score: number; passed: boolean; total: number } | null>(null);
+  const [results, setResults] = useState<{ score: number; passed: boolean; total: number; pendingReview?: boolean; essayPoints?: number } | null>(null);
 
   useEffect(() => {
     if (quizId && user) {
@@ -177,41 +178,68 @@ const TakeQuiz = () => {
       // Get correct answers
       const { data: questionsWithAnswers } = await supabase
         .from('quiz_questions')
-        .select('id, correct_answer, points')
+        .select('id, correct_answer, points, question_type')
         .eq('quiz_id', quiz.id);
 
       let totalPoints = 0;
       let earnedPoints = 0;
+      let hasEssayQuestions = false;
+      let essayPoints = 0;
 
       questionsWithAnswers?.forEach(q => {
         totalPoints += q.points;
-        if (answers[q.id]?.toLowerCase().trim() === q.correct_answer.toLowerCase().trim()) {
-          earnedPoints += q.points;
+        
+        // Essay questions are not auto-graded
+        if (q.question_type === 'essay') {
+          hasEssayQuestions = true;
+          essayPoints += q.points;
+        } else {
+          // Auto-grade multiple choice and short answer
+          if (answers[q.id]?.toLowerCase().trim() === q.correct_answer.toLowerCase().trim()) {
+            earnedPoints += q.points;
+          }
         }
       });
 
-      const scorePercentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
-      const passed = scorePercentage >= quiz.passing_score;
+      // Calculate partial score (excluding essay points from calculation for now)
+      const autoGradedTotal = totalPoints - essayPoints;
+      const autoGradedScore = autoGradedTotal > 0 ? Math.round((earnedPoints / autoGradedTotal) * 100) : 0;
+      
+      // If there are essay questions, mark as pending_review
+      const status = hasEssayQuestions ? 'pending_review' : 'completed';
+      const scorePercentage = hasEssayQuestions ? null : (totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0);
+      const passed = scorePercentage !== null && scorePercentage >= quiz.passing_score;
 
       const { error } = await supabase
         .from('quiz_attempts')
         .update({
           submitted_at: new Date().toISOString(),
           score: scorePercentage,
-          status: 'completed',
+          status,
           answers
         })
         .eq('id', currentAttempt.id);
 
       if (error) throw error;
 
-      setResults({ score: scorePercentage, passed, total: totalPoints });
+      if (hasEssayQuestions) {
+        setResults({ 
+          score: autoGradedScore, 
+          passed: false, 
+          total: totalPoints,
+          pendingReview: true,
+          essayPoints
+        });
+      } else {
+        setResults({ score: scorePercentage!, passed, total: totalPoints, pendingReview: false, essayPoints: 0 });
+      }
+      
       setShowResults(true);
       setCurrentAttempt(null);
       setTimeRemaining(null);
 
-      // Check for badge achievements after quiz completion
-      if (user) {
+      // Check for badge achievements after quiz completion (only if no essays pending)
+      if (user && !hasEssayQuestions) {
         checkAndAwardBadges(user.id);
       }
     } catch (error: any) {
@@ -236,28 +264,52 @@ const TakeQuiz = () => {
   if (showResults && results) {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
-        <Card className={results.passed ? 'border-green-500' : 'border-red-500'}>
+        <Card className={results.pendingReview ? 'border-warning' : results.passed ? 'border-green-500' : 'border-red-500'}>
           <CardContent className="py-12 text-center">
-            {results.passed ? (
-              <Trophy className="h-16 w-16 mx-auto text-green-500 mb-4" />
+            {results.pendingReview ? (
+              <>
+                <FileText className="h-16 w-16 mx-auto text-warning mb-4" />
+                <h2 className="text-2xl font-bold mb-2">Quiz Submitted</h2>
+                <p className="text-muted-foreground mb-4">
+                  Your quiz contains essay questions that require manual grading.
+                </p>
+                <Badge className="bg-warning text-warning-foreground mb-4">
+                  Pending Review
+                </Badge>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Auto-graded questions score: {results.score}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Essay questions ({results.essayPoints} points) will be graded by your instructor.
+                </p>
+              </>
+            ) : results.passed ? (
+              <>
+                <Trophy className="h-16 w-16 mx-auto text-green-500 mb-4" />
+                <h2 className="text-2xl font-bold mb-2">Congratulations!</h2>
+                <p className="text-4xl font-bold mb-4">{results.score}%</p>
+                <Badge className="bg-green-500">Passed</Badge>
+              </>
             ) : (
-              <XCircle className="h-16 w-16 mx-auto text-red-500 mb-4" />
+              <>
+                <XCircle className="h-16 w-16 mx-auto text-red-500 mb-4" />
+                <h2 className="text-2xl font-bold mb-2">Keep Trying!</h2>
+                <p className="text-4xl font-bold mb-4">{results.score}%</p>
+                <Badge className="bg-red-500">Not Passed</Badge>
+              </>
             )}
-            <h2 className="text-2xl font-bold mb-2">
-              {results.passed ? 'Congratulations!' : 'Keep Trying!'}
-            </h2>
-            <p className="text-4xl font-bold mb-4">{results.score}%</p>
-            <Badge className={results.passed ? 'bg-green-500' : 'bg-red-500'}>
-              {results.passed ? 'Passed' : 'Not Passed'}
-            </Badge>
-            <p className="text-muted-foreground mt-4">
-              Required: {quiz.passing_score}% to pass
-            </p>
+            
+            {!results.pendingReview && (
+              <p className="text-muted-foreground mt-4">
+                Required: {quiz.passing_score}% to pass
+              </p>
+            )}
+            
             <div className="flex gap-4 justify-center mt-6">
               <Button variant="outline" onClick={() => navigate(-1)}>
                 Back to Course
               </Button>
-              {!results.passed && previousAttempts.length < quiz.max_attempts && (
+              {!results.passed && !results.pendingReview && previousAttempts.length < quiz.max_attempts && (
                 <Button onClick={() => {
                   setShowResults(false);
                   setResults(null);
@@ -380,6 +432,20 @@ const TakeQuiz = () => {
                   </div>
                 ))}
               </RadioGroup>
+            ) : currentQuestion.question_type === 'essay' ? (
+              <div className="space-y-2">
+                <Textarea
+                  value={answers[currentQuestion.id] || ''}
+                  onChange={(e) => handleAnswer(currentQuestion.id, e.target.value)}
+                  placeholder="Write your essay response here..."
+                  className="min-h-[200px]"
+                  rows={8}
+                />
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <FileText className="h-3 w-3" />
+                  This essay will be graded by your instructor
+                </p>
+              </div>
             ) : (
               <Input
                 value={answers[currentQuestion.id] || ''}

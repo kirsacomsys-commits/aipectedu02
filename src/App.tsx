@@ -23,6 +23,7 @@ import CareerResources from "./pages/career/CareerResources";
 import StudentProgress from "./pages/StudentProgress";
 import InstructorDashboard from "./pages/InstructorDashboard";
 import GradingInterface from "./pages/lms/GradingInterface";
+import QuizEssayGrading from "./pages/lms/QuizEssayGrading";
 import DiscussionForum from "./pages/lms/DiscussionForum";
 import QuizManagement from "./pages/lms/QuizManagement";
 import TakeQuiz from "./pages/lms/TakeQuiz";
@@ -66,6 +67,7 @@ const App = () => (
               <Route path="/lms/progress" element={<StudentProgress />} />
               <Route path="/lms/instructor" element={<InstructorDashboard />} />
               <Route path="/lms/grading" element={<GradingInterface />} />
+              <Route path="/lms/quiz-grading" element={<QuizEssayGrading />} />
               <Route path="/lms/discussions/:courseId" element={<DiscussionForum />} />
               <Route path="/lms/quizzes/:courseId" element={<QuizManagement />} />
               <Route path="/lms/quiz/:quizId" element={<TakeQuiz />} />

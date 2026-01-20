@@ -80,7 +80,8 @@ const navigation: NavItem[] = [
       { title: "Achievements", href: "/lms/achievements" },
       { title: "Leaderboard", href: "/lms/leaderboard" },
       { title: "Instructor Dashboard", href: "/lms/instructor" },
-      { title: "Grading", href: "/lms/grading" },
+      { title: "Assignment Grading", href: "/lms/grading" },
+      { title: "Quiz Essay Grading", href: "/lms/quiz-grading" },
     ],
   },
   {
