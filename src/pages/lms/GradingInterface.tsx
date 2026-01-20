@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useAIGrading, AIGradeResult } from '@/hooks/useAIGrading';
 import { 
   FileText, 
   CheckCircle2, 
@@ -21,7 +22,10 @@ import {
   MessageSquare,
   User,
   Calendar,
-  BookOpen
+  BookOpen,
+  Sparkles,
+  ThumbsUp,
+  AlertTriangle
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -65,9 +69,11 @@ export default function GradingInterface() {
   const [gradingSubmission, setGradingSubmission] = useState<Submission | null>(null);
   const [gradeScore, setGradeScore] = useState<string>('');
   const [gradeFeedback, setGradeFeedback] = useState<string>('');
+  const [aiSuggestion, setAiSuggestion] = useState<AIGradeResult | null>(null);
   
   const { user } = useAuth();
   const { toast } = useToast();
+  const { gradeEssay, loading: aiLoading } = useAIGrading();
 
   useEffect(() => {
     if (user) {
@@ -201,6 +207,27 @@ export default function GradingInterface() {
     setGradingSubmission(submission);
     setGradeScore(submission.score?.toString() || '');
     setGradeFeedback(submission.feedback || '');
+    setAiSuggestion(null);
+  };
+
+  const handleAIGrade = async () => {
+    if (!gradingSubmission) return;
+    
+    const result = await gradeEssay({
+      essayContent: gradingSubmission.content || '',
+      assignmentTitle: gradingSubmission.assignment_title || 'Assignment',
+      maxScore: gradingSubmission.max_score || 100
+    });
+
+    if (result) {
+      setAiSuggestion(result);
+    }
+  };
+
+  const applyAISuggestion = () => {
+    if (!aiSuggestion) return;
+    setGradeScore(aiSuggestion.suggestedScore.toString());
+    setGradeFeedback(aiSuggestion.feedback);
   };
 
   const handleGradeSubmission = async () => {
@@ -426,7 +453,25 @@ export default function GradingInterface() {
 
               {/* Submission Content */}
               <div className="space-y-2">
-                <Label className="text-sm font-medium">Submission Content</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium">Submission Content</Label>
+                  {gradingSubmission.content && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAIGrade}
+                      disabled={aiLoading}
+                      className="gap-2"
+                    >
+                      {aiLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4" />
+                      )}
+                      AI Grade
+                    </Button>
+                  )}
+                </div>
                 <div className="p-4 bg-muted/30 rounded-lg border border-border min-h-[120px]">
                   <p className="text-foreground whitespace-pre-wrap">
                     {gradingSubmission.content || 'No text content submitted.'}
@@ -441,6 +486,83 @@ export default function GradingInterface() {
                   </Button>
                 )}
               </div>
+
+              {/* AI Suggestion Panel */}
+              {aiSuggestion && (
+                <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 text-primary" />
+                      <span className="font-semibold text-foreground">AI Suggestion</span>
+                      <Badge 
+                        variant="outline" 
+                        className={
+                          aiSuggestion.confidence === 'high' 
+                            ? 'bg-success/10 text-success border-success/30' 
+                            : aiSuggestion.confidence === 'medium'
+                            ? 'bg-warning/10 text-warning border-warning/30'
+                            : 'bg-muted text-muted-foreground'
+                        }
+                      >
+                        {aiSuggestion.confidence} confidence
+                      </Badge>
+                    </div>
+                    <Button size="sm" onClick={applyAISuggestion}>
+                      Apply Suggestion
+                    </Button>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Suggested Score</p>
+                      <p className="text-2xl font-bold text-foreground">
+                        {aiSuggestion.suggestedScore}/{gradingSubmission.max_score}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Percentage</p>
+                      <p className="text-2xl font-bold text-foreground">
+                        {Math.round((aiSuggestion.suggestedScore / (gradingSubmission.max_score || 100)) * 100)}%
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1 text-sm font-medium text-success">
+                        <ThumbsUp className="h-4 w-4" />
+                        Strengths
+                      </div>
+                      <ul className="text-sm text-muted-foreground space-y-1">
+                        {aiSuggestion.strengths.map((s, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2 className="h-3 w-3 mt-1 text-success shrink-0" />
+                            {s}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1 text-sm font-medium text-warning">
+                        <AlertTriangle className="h-4 w-4" />
+                        Areas for Improvement
+                      </div>
+                      <ul className="text-sm text-muted-foreground space-y-1">
+                        {aiSuggestion.improvements.map((s, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <AlertTriangle className="h-3 w-3 mt-1 text-warning shrink-0" />
+                            {s}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-muted-foreground italic">
+                    Note: AI suggestions are meant to assist instructors. Please review and adjust as needed.
+                  </div>
+                </div>
+              )}
 
               {/* Grading Form */}
               <div className="grid grid-cols-2 gap-4">
