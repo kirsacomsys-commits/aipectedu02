@@ -14,8 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from '@/hooks/use-toast';
 import { 
   Plus, Trash2, Clock, Target, FileQuestion, 
-  CheckCircle, Play, Edit, Eye, Save, GripVertical, FileText
+  CheckCircle, Play, Edit, Eye, Save, GripVertical, FileText, Library
 } from 'lucide-react';
+import QuestionBankPicker from '@/components/lms/QuestionBankPicker';
 
 interface Quiz {
   id: string;
@@ -50,6 +51,7 @@ const QuizManagement = () => {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [bankPickerOpen, setBankPickerOpen] = useState(false);
   const [newQuiz, setNewQuiz] = useState({
     title: '',
     description: '',
@@ -215,6 +217,10 @@ const QuizManagement = () => {
             ← Back to Quizzes
           </Button>
           <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setBankPickerOpen(true)}>
+              <Library className="h-4 w-4 mr-2" />
+              Import from Bank
+            </Button>
             <Button variant="outline" onClick={() => addQuestion('multiple_choice')}>
               <Plus className="h-4 w-4 mr-2" />
               Multiple Choice
@@ -356,6 +362,15 @@ const QuizManagement = () => {
             ))
           )}
         </div>
+
+        {/* Question Bank Picker Dialog */}
+        <QuestionBankPicker
+          open={bankPickerOpen}
+          onOpenChange={setBankPickerOpen}
+          quizId={selectedQuiz.id}
+          existingQuestionCount={questions.length}
+          onQuestionsAdded={() => fetchQuestions(selectedQuiz.id)}
+        />
       </div>
     );
   }
