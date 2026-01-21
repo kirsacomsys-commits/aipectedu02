@@ -82,6 +82,8 @@ const navigation: NavItem[] = [
       { title: "Instructor Dashboard", href: "/lms/instructor" },
       { title: "Assignment Grading", href: "/lms/grading" },
       { title: "Quiz Essay Grading", href: "/lms/quiz-grading" },
+      { title: "Question Bank", href: "/lms/question-bank" },
+      { title: "Exam Analytics", href: "/lms/exam-analytics" },
     ],
   },
   {

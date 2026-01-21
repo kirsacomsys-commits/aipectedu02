@@ -752,6 +752,54 @@ export type Database = {
         }
         Relationships: []
       }
+      question_bank: {
+        Row: {
+          category: string | null
+          correct_answer: string
+          created_at: string
+          difficulty: string | null
+          id: string
+          instructor_id: string
+          options: Json | null
+          points: number | null
+          question_text: string
+          question_type: string
+          tags: string[] | null
+          updated_at: string
+          usage_count: number | null
+        }
+        Insert: {
+          category?: string | null
+          correct_answer: string
+          created_at?: string
+          difficulty?: string | null
+          id?: string
+          instructor_id: string
+          options?: Json | null
+          points?: number | null
+          question_text: string
+          question_type?: string
+          tags?: string[] | null
+          updated_at?: string
+          usage_count?: number | null
+        }
+        Update: {
+          category?: string | null
+          correct_answer?: string
+          created_at?: string
+          difficulty?: string | null
+          id?: string
+          instructor_id?: string
+          options?: Json | null
+          points?: number | null
+          question_text?: string
+          question_type?: string
+          tags?: string[] | null
+          updated_at?: string
+          usage_count?: number | null
+        }
+        Relationships: []
+      }
       quiz_attempts: {
         Row: {
           answers: Json | null
@@ -804,6 +852,7 @@ export type Database = {
           question_text: string
           question_type: string
           quiz_id: string
+          source_question_id: string | null
         }
         Insert: {
           correct_answer: string
@@ -815,6 +864,7 @@ export type Database = {
           question_text: string
           question_type?: string
           quiz_id: string
+          source_question_id?: string | null
         }
         Update: {
           correct_answer?: string
@@ -826,6 +876,7 @@ export type Database = {
           question_text?: string
           question_type?: string
           quiz_id?: string
+          source_question_id?: string | null
         }
         Relationships: [
           {
@@ -833,6 +884,13 @@ export type Database = {
             columns: ["quiz_id"]
             isOneToOne: false
             referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_questions_source_question_id_fkey"
+            columns: ["source_question_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank"
             referencedColumns: ["id"]
           },
         ]
