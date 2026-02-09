@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +17,7 @@ import {
   CheckCircle, Play, Edit, Eye, Save, GripVertical, FileText, Library
 } from 'lucide-react';
 import QuestionBankPicker from '@/components/lms/QuestionBankPicker';
+import { useDragReorder } from '@/hooks/useDragReorder';
 
 interface Quiz {
   id: string;
@@ -209,6 +210,27 @@ const QuizManagement = () => {
     }
   };
 
+  const handleReorder = useCallback(async (reordered: Question[]) => {
+    setQuestions(reordered);
+    // Update order_index in DB for each moved question
+    const updates = reordered.map((q, i) => ({ id: q.id, order_index: i }));
+    for (const { id, order_index } of updates) {
+      await supabase
+        .from('quiz_questions')
+        .update({ order_index })
+        .eq('id', id);
+    }
+  }, []);
+
+  const {
+    dragIndex,
+    overIndex,
+    handleDragStart,
+    handleDragOver,
+    handleDragEnd,
+    handleDragLeave,
+  } = useDragReorder(questions, handleReorder);
+
   if (selectedQuiz) {
     return (
       <div className="space-y-6">
@@ -259,7 +281,21 @@ const QuizManagement = () => {
             </Card>
           ) : (
             questions.map((question, index) => (
-              <Card key={question.id}>
+              <Card
+                key={question.id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDragEnd={handleDragEnd}
+                onDragLeave={handleDragLeave}
+                className={`transition-all ${
+                  dragIndex === index ? "opacity-40" : ""
+                } ${
+                  overIndex === index && dragIndex !== index
+                    ? "border-primary border-2 scale-[1.01]"
+                    : ""
+                }`}
+              >
                 <CardContent className="pt-6">
                   <div className="flex items-start gap-4">
                     <div className="flex flex-col items-center gap-2">
