@@ -37,6 +37,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Plus, MoreHorizontal, Pencil, Trash2, Copy, Search, Filter, Library } from "lucide-react";
+import QuestionBankImportExport from "@/components/lms/QuestionBankImportExport";
 
 interface Question {
   id: string;
@@ -231,9 +232,11 @@ const QuestionBank = () => {
             Save and reuse questions across multiple exams
           </p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
-          <DialogTrigger asChild>
-            <Button>
+        <div className="flex gap-2 items-center">
+          <QuestionBankImportExport questions={filteredQuestions} onImportComplete={fetchQuestions} />
+          <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
+            <DialogTrigger asChild>
+              <Button>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Question
               </Button>
@@ -358,6 +361,7 @@ const QuestionBank = () => {
               </div>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         {/* Filters */}
