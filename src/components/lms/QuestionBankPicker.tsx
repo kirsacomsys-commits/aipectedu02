@@ -21,7 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Library, FileQuestion } from "lucide-react";
+import { Search, Library, FileQuestion, Eye } from "lucide-react";
+import QuestionPreview from "./QuestionPreview";
 
 interface BankQuestion {
   id: string;
@@ -59,6 +60,7 @@ const QuestionBankPicker = ({
   const [filterType, setFilterType] = useState<string>("all");
   const [filterDifficulty, setFilterDifficulty] = useState<string>("all");
   const [importing, setImporting] = useState(false);
+  const [previewQuestion, setPreviewQuestion] = useState<BankQuestion | null>(null);
 
   useEffect(() => {
     if (open && user) {
@@ -191,121 +193,141 @@ const QuestionBankPicker = ({
           </DialogTitle>
         </DialogHeader>
 
-        {/* Filters */}
-        <div className="flex flex-wrap gap-3 py-2">
-          <div className="flex-1 min-w-[200px]">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search questions or tags..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </div>
-          <Select value={filterType} onValueChange={setFilterType}>
-            <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
-              <SelectItem value="short_answer">Short Answer</SelectItem>
-              <SelectItem value="essay">Essay</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterDifficulty} onValueChange={setFilterDifficulty}>
-            <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="Difficulty" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="easy">Easy</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="hard">Hard</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Selection header */}
-        <div className="flex items-center justify-between py-2 border-b">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              checked={
-                filteredQuestions.length > 0 &&
-                selectedIds.size === filteredQuestions.length
-              }
-              onCheckedChange={selectAll}
-            />
-            <span className="text-sm text-muted-foreground">
-              {selectedIds.size > 0
-                ? `${selectedIds.size} selected`
-                : `Select all (${filteredQuestions.length})`}
-            </span>
-          </div>
-          <Badge variant="outline">
-            {filteredQuestions.length} question(s) available
-          </Badge>
-        </div>
-
-        {/* Questions list */}
-        <ScrollArea className="flex-1 min-h-[300px]">
-          {loading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              Loading questions...
-            </div>
-          ) : filteredQuestions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileQuestion className="h-12 w-12 text-muted-foreground mb-4" />
-              <p className="font-medium">No questions found</p>
-              <p className="text-sm text-muted-foreground">
-                {questions.length === 0
-                  ? "Add questions to your bank first"
-                  : "Try adjusting your filters"}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2 pr-4">
-              {filteredQuestions.map((q) => (
-                <div
-                  key={q.id}
-                  className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    selectedIds.has(q.id)
-                      ? "bg-primary/5 border-primary/30"
-                      : "hover:bg-muted/50"
-                  }`}
-                  onClick={() => toggleSelection(q.id)}
-                >
-                  <Checkbox
-                    checked={selectedIds.has(q.id)}
-                    onCheckedChange={() => toggleSelection(q.id)}
-                    onClick={(e) => e.stopPropagation()}
+        {previewQuestion ? (
+          <QuestionPreview
+            question={previewQuestion}
+            onBack={() => setPreviewQuestion(null)}
+          />
+        ) : (
+          <>
+            {/* Filters */}
+            <div className="flex flex-wrap gap-3 py-2">
+              <div className="flex-1 min-w-[200px]">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search questions or tags..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
                   />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium line-clamp-2">{q.question_text}</p>
-                    <div className="flex flex-wrap items-center gap-2 mt-2">
-                      <Badge variant="outline" className="text-xs">
-                        {q.question_type.replace("_", " ")}
-                      </Badge>
-                      <Badge className={`text-xs ${getDifficultyColor(q.difficulty)}`}>
-                        {q.difficulty}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {q.points} pts
-                      </span>
-                      {q.category && (
-                        <Badge variant="secondary" className="text-xs">
-                          {q.category}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
                 </div>
-              ))}
+              </div>
+              <Select value={filterType} onValueChange={setFilterType}>
+                <SelectTrigger className="w-[150px]">
+                  <SelectValue placeholder="Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
+                  <SelectItem value="short_answer">Short Answer</SelectItem>
+                  <SelectItem value="essay">Essay</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={filterDifficulty} onValueChange={setFilterDifficulty}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue placeholder="Difficulty" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="easy">Easy</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="hard">Hard</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          )}
-        </ScrollArea>
+
+            {/* Selection header */}
+            <div className="flex items-center justify-between py-2 border-b">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={
+                    filteredQuestions.length > 0 &&
+                    selectedIds.size === filteredQuestions.length
+                  }
+                  onCheckedChange={selectAll}
+                />
+                <span className="text-sm text-muted-foreground">
+                  {selectedIds.size > 0
+                    ? `${selectedIds.size} selected`
+                    : `Select all (${filteredQuestions.length})`}
+                </span>
+              </div>
+              <Badge variant="outline">
+                {filteredQuestions.length} question(s) available
+              </Badge>
+            </div>
+
+            {/* Questions list */}
+            <ScrollArea className="flex-1 min-h-[300px]">
+              {loading ? (
+                <div className="flex items-center justify-center py-8 text-muted-foreground">
+                  Loading questions...
+                </div>
+              ) : filteredQuestions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <FileQuestion className="h-12 w-12 text-muted-foreground mb-4" />
+                  <p className="font-medium">No questions found</p>
+                  <p className="text-sm text-muted-foreground">
+                    {questions.length === 0
+                      ? "Add questions to your bank first"
+                      : "Try adjusting your filters"}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 pr-4">
+                  {filteredQuestions.map((q) => (
+                    <div
+                      key={q.id}
+                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                        selectedIds.has(q.id)
+                          ? "bg-primary/5 border-primary/30"
+                          : "hover:bg-muted/50"
+                      }`}
+                      onClick={() => toggleSelection(q.id)}
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(q.id)}
+                        onCheckedChange={() => toggleSelection(q.id)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium line-clamp-2">{q.question_text}</p>
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                          <Badge variant="outline" className="text-xs">
+                            {q.question_type.replace("_", " ")}
+                          </Badge>
+                          <Badge className={`text-xs ${getDifficultyColor(q.difficulty)}`}>
+                            {q.difficulty}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {q.points} pts
+                          </span>
+                          {q.category && (
+                            <Badge variant="secondary" className="text-xs">
+                              {q.category}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPreviewQuestion(q);
+                        }}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </>
+        )}
 
         <DialogFooter className="pt-4 border-t">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
