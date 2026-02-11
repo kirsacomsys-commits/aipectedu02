@@ -37,7 +37,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Plus, MoreHorizontal, Pencil, Trash2, Copy, Search, Filter, Library } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import QuestionBankImportExport from "@/components/lms/QuestionBankImportExport";
+import QuestionBankBulkActions from "@/components/lms/QuestionBankBulkActions";
 
 interface Question {
   id: string;
@@ -62,6 +64,7 @@ const QuestionBank = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterDifficulty, setFilterDifficulty] = useState<string>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [formData, setFormData] = useState({
     question_text: "",
@@ -217,6 +220,20 @@ const QuestionBank = () => {
       case "medium": return "bg-yellow-500/10 text-yellow-500";
       case "hard": return "bg-red-500/10 text-red-500";
       default: return "bg-muted text-muted-foreground";
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredQuestions.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredQuestions.map((q) => q.id));
     }
   };
 
@@ -406,6 +423,13 @@ const QuestionBank = () => {
           </CardContent>
         </Card>
 
+        {/* Bulk Actions */}
+        <QuestionBankBulkActions
+          selectedIds={selectedIds}
+          onClearSelection={() => setSelectedIds([])}
+          onRefresh={fetchQuestions}
+        />
+
         {/* Questions Table */}
         <Card>
           <CardHeader>
@@ -424,6 +448,12 @@ const QuestionBank = () => {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-[40px]">
+                      <Checkbox
+                        checked={selectedIds.length === filteredQuestions.length && filteredQuestions.length > 0}
+                        onCheckedChange={toggleSelectAll}
+                      />
+                    </TableHead>
                     <TableHead className="w-[40%]">Question</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Difficulty</TableHead>
@@ -434,7 +464,13 @@ const QuestionBank = () => {
                 </TableHeader>
                 <TableBody>
                   {filteredQuestions.map((q) => (
-                    <TableRow key={q.id}>
+                    <TableRow key={q.id} className={selectedIds.includes(q.id) ? "bg-primary/5" : ""}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedIds.includes(q.id)}
+                          onCheckedChange={() => toggleSelect(q.id)}
+                        />
+                      </TableCell>
                       <TableCell>
                         <div className="space-y-1">
                           <p className="font-medium line-clamp-2">{q.question_text}</p>
