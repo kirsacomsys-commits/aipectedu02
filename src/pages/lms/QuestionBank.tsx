@@ -36,7 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, MoreHorizontal, Pencil, Trash2, Copy, Search, Filter, Library } from "lucide-react";
+import { Plus, MoreHorizontal, Pencil, Trash2, Copy, Search, Filter, Library, ChevronLeft, ChevronRight } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import QuestionBankImportExport from "@/components/lms/QuestionBankImportExport";
 import QuestionBankBulkActions from "@/components/lms/QuestionBankBulkActions";
@@ -65,6 +65,8 @@ const QuestionBank = () => {
   const [filterType, setFilterType] = useState<string>("all");
   const [filterDifficulty, setFilterDifficulty] = useState<string>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   const [formData, setFormData] = useState({
     question_text: "",
@@ -214,6 +216,18 @@ const QuestionBank = () => {
     return matchesSearch && matchesType && matchesDifficulty;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedQuestions = filteredQuestions.slice(
+    (safeCurrentPage - 1) * pageSize,
+    safeCurrentPage * pageSize
+  );
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterType, filterDifficulty]);
+
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
       case "easy": return "bg-green-500/10 text-green-500";
@@ -230,10 +244,10 @@ const QuestionBank = () => {
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.length === filteredQuestions.length) {
+    if (selectedIds.length === paginatedQuestions.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredQuestions.map((q) => q.id));
+      setSelectedIds(paginatedQuestions.map((q) => q.id));
     }
   };
 
@@ -445,12 +459,13 @@ const QuestionBank = () => {
                 No questions found. Add your first question to the bank!
               </p>
             ) : (
+              <>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[40px]">
                       <Checkbox
-                        checked={selectedIds.length === filteredQuestions.length && filteredQuestions.length > 0}
+                        checked={selectedIds.length === paginatedQuestions.length && paginatedQuestions.length > 0}
                         onCheckedChange={toggleSelectAll}
                       />
                     </TableHead>
@@ -463,7 +478,7 @@ const QuestionBank = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredQuestions.map((q) => (
+                  {paginatedQuestions.map((q) => (
                     <TableRow key={q.id} className={selectedIds.includes(q.id) ? "bg-primary/5" : ""}>
                       <TableCell>
                         <Checkbox
@@ -526,6 +541,37 @@ const QuestionBank = () => {
                   ))}
                 </TableBody>
               </Table>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-4 border-t mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {(safeCurrentPage - 1) * pageSize + 1}–{Math.min(safeCurrentPage * pageSize, filteredQuestions.length)} of {filteredQuestions.length}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safeCurrentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft className="h-4 w-4 mr-1" />
+                      Previous
+                    </Button>
+                    <span className="text-sm text-muted-foreground px-2">
+                      Page {safeCurrentPage} of {totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={safeCurrentPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              </>
             )}
           </CardContent>
         </Card>
