@@ -38,6 +38,7 @@ interface NavItem {
 
 const navigation: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Student Portal", href: "/student-portal", icon: GraduationCap },
   { title: "Events", href: "/events", icon: Calendar },
   { title: "Notifications", href: "/notifications", icon: Bell },
   {
