@@ -35,6 +35,7 @@ import AdminPanel from "./pages/AdminPanel";
 import Events from "./pages/Events";
 import Settings from "./pages/Settings";
 import NotificationCenter from "./pages/NotificationCenter";
+import StudentPortal from "./pages/StudentPortal";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -94,6 +95,9 @@ const App = () => (
               
               {/* Notification Center */}
               <Route path="/notifications" element={<NotificationCenter />} />
+              
+              {/* Student Portal */}
+              <Route path="/student-portal" element={<StudentPortal />} />
               
               {/* Settings */}
               <Route path="/settings" element={<Settings />} />
