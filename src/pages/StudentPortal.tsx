@@ -10,6 +10,7 @@ import { StudentAssignmentsGrades } from "@/components/student-portal/StudentAss
 import { StudentAttendanceHistory } from "@/components/student-portal/StudentAttendanceHistory";
 import { StudentAchievementsBadges } from "@/components/student-portal/StudentAchievementsBadges";
 import { EditProfileDialog } from "@/components/student-portal/EditProfileDialog";
+import { StudentOverviewCard } from "@/components/student-portal/StudentOverviewCard";
 
 export default function StudentPortal() {
   const { user } = useAuth();
@@ -62,6 +63,9 @@ export default function StudentPortal() {
           Edit Profile
         </Button>
       </div>
+
+      {/* Overview Stats */}
+      <StudentOverviewCard />
 
       {/* Tabs */}
       <Tabs defaultValue="courses" className="space-y-4">
