@@ -6,8 +6,6 @@ import {
   GraduationCap,
   Calendar,
   CreditCard,
-  Fingerprint,
-  QrCode,
   BookOpen,
   Briefcase,
   MessageSquare,
@@ -18,32 +16,54 @@ import {
   School,
   BarChart3,
   Shield,
-  Video,
   FileText,
   UserCog,
-  Building2,
-  Menu,
   X,
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+
+type AppRole = 'admin' | 'teacher' | 'student' | 'parent';
 
 interface NavItem {
   title: string;
   href?: string;
   icon: React.ElementType;
+  roles?: AppRole[];
   children?: { title: string; href: string }[];
 }
 
 const navigation: NavItem[] = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Student Portal", href: "/student-portal", icon: GraduationCap },
-  { title: "Events", href: "/events", icon: Calendar },
-  { title: "Notifications", href: "/notifications", icon: Bell },
+  {
+    title: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    roles: ['admin', 'teacher', 'student', 'parent'],
+  },
+  {
+    title: "Student Portal",
+    href: "/student-portal",
+    icon: GraduationCap,
+    roles: ['student'],
+  },
+  {
+    title: "Events",
+    href: "/events",
+    icon: Calendar,
+    roles: ['admin', 'teacher', 'student', 'parent'],
+  },
+  {
+    title: "Notifications",
+    href: "/notifications",
+    icon: Bell,
+    roles: ['admin', 'teacher', 'student', 'parent'],
+  },
   {
     title: "Student Management",
     icon: Users,
+    roles: ['admin', 'teacher'],
     children: [
       { title: "All Students", href: "/students" },
       { title: "Enrollment", href: "/students/enrollment" },
@@ -54,6 +74,7 @@ const navigation: NavItem[] = [
   {
     title: "Attendance",
     icon: Calendar,
+    roles: ['admin', 'teacher'],
     children: [
       { title: "Daily Attendance", href: "/attendance" },
       { title: "Biometric Devices", href: "/attendance/biometric" },
@@ -64,6 +85,7 @@ const navigation: NavItem[] = [
   {
     title: "Fee Management",
     icon: CreditCard,
+    roles: ['admin'],
     children: [
       { title: "Fee Collection", href: "/fees" },
       { title: "Payment Gateway", href: "/fees/payments" },
@@ -74,6 +96,7 @@ const navigation: NavItem[] = [
   {
     title: "Learning (LMS)",
     icon: BookOpen,
+    roles: ['admin', 'teacher', 'student'],
     children: [
       { title: "Course Catalog", href: "/lms/courses" },
       { title: "My Progress", href: "/lms/progress" },
@@ -90,6 +113,7 @@ const navigation: NavItem[] = [
   {
     title: "Examinations",
     icon: FileText,
+    roles: ['admin', 'teacher', 'student'],
     children: [
       { title: "Exam Portal", href: "/exams" },
       { title: "Hall Tickets", href: "/exams/hall-tickets" },
@@ -100,6 +124,7 @@ const navigation: NavItem[] = [
   {
     title: "Communication",
     icon: MessageSquare,
+    roles: ['admin', 'teacher', 'student', 'parent'],
     children: [
       { title: "Messages", href: "/communication/messages" },
       { title: "Announcements", href: "/communication/announcements" },
@@ -109,17 +134,18 @@ const navigation: NavItem[] = [
   {
     title: "Parents Portal",
     icon: GraduationCap,
+    roles: ['admin', 'parent'],
     children: [
       { title: "Overview", href: "/parents" },
       { title: "Student Progress", href: "/parents/progress" },
       { title: "Fee Details", href: "/parents/fees" },
       { title: "Communication", href: "/parents/communication" },
-      
     ],
   },
   {
     title: "Career Portal",
     icon: Briefcase,
+    roles: ['admin', 'teacher', 'student'],
     children: [
       { title: "Job Listings", href: "/career/jobs" },
       { title: "Resume Builder", href: "/career/resume" },
@@ -129,6 +155,7 @@ const navigation: NavItem[] = [
   {
     title: "Analytics",
     icon: BarChart3,
+    roles: ['admin', 'teacher'],
     children: [
       { title: "Dashboard", href: "/analytics" },
       { title: "Student Performance", href: "/analytics/performance" },
@@ -139,6 +166,7 @@ const navigation: NavItem[] = [
   {
     title: "Administration",
     icon: Shield,
+    roles: ['admin'],
     children: [
       { title: "User Management", href: "/admin/users" },
       { title: "Roles & Permissions", href: "/admin/roles" },
@@ -150,11 +178,46 @@ const navigation: NavItem[] = [
   {
     title: "Settings",
     icon: Settings,
+    roles: ['admin', 'teacher', 'student', 'parent'],
     children: [
       { title: "Notifications", href: "/settings" },
     ],
   },
 ];
+
+// Child items visible only to students (filter LMS children)
+const studentLMSChildren = [
+  { title: "Course Catalog", href: "/lms/courses" },
+  { title: "My Progress", href: "/lms/progress" },
+  { title: "Assignments", href: "/lms/assignments" },
+  { title: "Achievements", href: "/lms/achievements" },
+  { title: "Leaderboard", href: "/lms/leaderboard" },
+];
+
+const teacherLMSChildren = [
+  { title: "Course Catalog", href: "/lms/courses" },
+  { title: "Assignments", href: "/lms/assignments" },
+  { title: "Instructor Dashboard", href: "/lms/instructor" },
+  { title: "Assignment Grading", href: "/lms/grading" },
+  { title: "Quiz Essay Grading", href: "/lms/quiz-grading" },
+  { title: "Question Bank", href: "/lms/question-bank" },
+  { title: "Exam Analytics", href: "/lms/exam-analytics" },
+];
+
+function getFilteredNavigation(userRole: AppRole | null): NavItem[] {
+  return navigation
+    .filter(item => !item.roles || !userRole || item.roles.includes(userRole))
+    .map(item => {
+      // Filter LMS children based on role
+      if (item.title === "Learning (LMS)" && userRole === 'student') {
+        return { ...item, children: studentLMSChildren };
+      }
+      if (item.title === "Learning (LMS)" && userRole === 'teacher') {
+        return { ...item, children: teacherLMSChildren };
+      }
+      return item;
+    });
+}
 
 interface SidebarProps {
   isOpen: boolean;
@@ -163,7 +226,10 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
+  const { user, userRole, signOut } = useAuth();
   const [expandedItems, setExpandedItems] = useState<string[]>(["Student Management"]);
+
+  const filteredNav = getFilteredNavigation(userRole);
 
   const toggleExpanded = (title: string) => {
     setExpandedItems((prev) =>
@@ -174,6 +240,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const isActive = (href?: string) => {
     if (!href) return false;
     return location.pathname === href || location.pathname.startsWith(href + "/");
+  };
+
+  const roleLabel: Record<AppRole, string> = {
+    admin: 'Super Admin',
+    teacher: 'Instructor',
+    student: 'Student',
+    parent: 'Parent',
   };
 
   return (
@@ -218,7 +291,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto scrollbar-thin py-4 px-3">
           <ul className="space-y-1">
-            {navigation.map((item) => (
+            {filteredNav.map((item) => (
               <li key={item.title}>
                 {item.children ? (
                   <div>
@@ -283,10 +356,20 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               <UserCog className="w-5 h-5 text-accent" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm truncate">Admin User</p>
-              <p className="text-xs text-sidebar-foreground/60">Super Admin</p>
+              <p className="font-medium text-sm truncate">
+                {user?.user_metadata?.full_name || user?.email || 'User'}
+              </p>
+              <p className="text-xs text-sidebar-foreground/60">
+                {userRole ? roleLabel[userRole] : 'Loading...'}
+              </p>
             </div>
-            <Button variant="ghost" size="icon" className="text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-sidebar-foreground/60 hover:text-sidebar-foreground"
+              onClick={signOut}
+              title="Sign out"
+            >
               <LogOut className="w-4 h-4" />
             </Button>
           </div>
