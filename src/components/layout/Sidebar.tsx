@@ -116,10 +116,11 @@ const navigation: NavItem[] = [
     icon: FileText,
     roles: ['admin', 'teacher', 'student'],
     children: [
-      { title: "Exam Portal", href: "/exams" },
+      { title: "Exam Management", href: "/exams/management" },
+      { title: "Marks Sheet", href: "/exams/marks" },
+      { title: "Grade Book", href: "/exams/gradebook" },
       { title: "Hall Tickets", href: "/exams/hall-tickets" },
       { title: "Results", href: "/exams/results" },
-      { title: "Verification", href: "/exams/verification" },
     ],
   },
   {
