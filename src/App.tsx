@@ -82,6 +82,11 @@ const App = () => (
                   <StudentDetail />
                 </ProtectedRoute>
               } />
+              <Route path="/students/admission" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <AdmissionForm />
+                </ProtectedRoute>
+              } />
 
               {/* Admin & Teacher: Attendance */}
               <Route path="/attendance" element={
