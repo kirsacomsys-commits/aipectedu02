@@ -199,9 +199,24 @@ const App = () => (
               } />
 
               {/* Examinations: admin, teacher, student */}
+              <Route path="/exams/management" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/exams/marks" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/exams/gradebook" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
               <Route path="/exams/*" element={
                 <ProtectedRoute allowedRoles={['admin', 'teacher', 'student']}>
-                  <Dashboard />
+                  <ExamManagement />
                 </ProtectedRoute>
               } />
 
