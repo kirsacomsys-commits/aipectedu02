@@ -484,6 +484,83 @@ export type Database = {
         }
         Relationships: []
       }
+      exam_subjects: {
+        Row: {
+          created_at: string | null
+          exam_date: string | null
+          exam_id: string
+          id: string
+          max_marks: number | null
+          passing_marks: number | null
+          subject_name: string
+        }
+        Insert: {
+          created_at?: string | null
+          exam_date?: string | null
+          exam_id: string
+          id?: string
+          max_marks?: number | null
+          passing_marks?: number | null
+          subject_name: string
+        }
+        Update: {
+          created_at?: string | null
+          exam_date?: string | null
+          exam_id?: string
+          id?: string
+          max_marks?: number | null
+          passing_marks?: number | null
+          subject_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_subjects_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exams: {
+        Row: {
+          academic_year: string | null
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          end_date: string | null
+          exam_type: string | null
+          id: string
+          name: string
+          start_date: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          academic_year?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          exam_type?: string | null
+          id?: string
+          name: string
+          start_date?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          academic_year?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          exam_type?: string | null
+          id?: string
+          name?: string
+          start_date?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       job_applications: {
         Row: {
           applied_at: string
@@ -987,6 +1064,108 @@ export type Database = {
         }
         Relationships: []
       }
+      student_admissions: {
+        Row: {
+          address: string | null
+          admission_date: string | null
+          admission_number: string | null
+          blood_group: string | null
+          city: string | null
+          created_at: string | null
+          date_of_birth: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          gender: string | null
+          grade: string | null
+          id: string
+          nationality: string | null
+          parent_email: string | null
+          parent_name: string | null
+          parent_occupation: string | null
+          parent_phone: string | null
+          parent_relationship: string | null
+          phone: string | null
+          photo_url: string | null
+          previous_grade: string | null
+          previous_percentage: number | null
+          previous_school: string | null
+          religion: string | null
+          section: string | null
+          state: string | null
+          status: string | null
+          transfer_certificate_url: string | null
+          updated_at: string | null
+          user_id: string
+          zip_code: string | null
+        }
+        Insert: {
+          address?: string | null
+          admission_date?: string | null
+          admission_number?: string | null
+          blood_group?: string | null
+          city?: string | null
+          created_at?: string | null
+          date_of_birth?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          gender?: string | null
+          grade?: string | null
+          id?: string
+          nationality?: string | null
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_occupation?: string | null
+          parent_phone?: string | null
+          parent_relationship?: string | null
+          phone?: string | null
+          photo_url?: string | null
+          previous_grade?: string | null
+          previous_percentage?: number | null
+          previous_school?: string | null
+          religion?: string | null
+          section?: string | null
+          state?: string | null
+          status?: string | null
+          transfer_certificate_url?: string | null
+          updated_at?: string | null
+          user_id: string
+          zip_code?: string | null
+        }
+        Update: {
+          address?: string | null
+          admission_date?: string | null
+          admission_number?: string | null
+          blood_group?: string | null
+          city?: string | null
+          created_at?: string | null
+          date_of_birth?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          gender?: string | null
+          grade?: string | null
+          id?: string
+          nationality?: string | null
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_occupation?: string | null
+          parent_phone?: string | null
+          parent_relationship?: string | null
+          phone?: string | null
+          photo_url?: string | null
+          previous_grade?: string | null
+          previous_percentage?: number | null
+          previous_school?: string | null
+          religion?: string | null
+          section?: string | null
+          state?: string | null
+          status?: string | null
+          transfer_certificate_url?: string | null
+          updated_at?: string | null
+          user_id?: string
+          zip_code?: string | null
+        }
+        Relationships: []
+      }
       student_link_codes: {
         Row: {
           code: string
@@ -1025,6 +1204,50 @@ export type Database = {
           used_by?: string | null
         }
         Relationships: []
+      }
+      student_marks: {
+        Row: {
+          created_at: string | null
+          exam_subject_id: string
+          graded_by: string | null
+          id: string
+          is_absent: boolean | null
+          marks_obtained: number | null
+          remarks: string | null
+          student_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          exam_subject_id: string
+          graded_by?: string | null
+          id?: string
+          is_absent?: boolean | null
+          marks_obtained?: number | null
+          remarks?: string | null
+          student_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          exam_subject_id?: string
+          graded_by?: string | null
+          id?: string
+          is_absent?: boolean | null
+          marks_obtained?: number | null
+          remarks?: string | null
+          student_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_marks_exam_subject_id_fkey"
+            columns: ["exam_subject_id"]
+            isOneToOne: false
+            referencedRelation: "exam_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_parent_links: {
         Row: {
