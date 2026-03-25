@@ -66,6 +66,7 @@ const navigation: NavItem[] = [
     roles: ['admin', 'teacher'],
     children: [
       { title: "All Students", href: "/students" },
+      { title: "Admission Form", href: "/students/admission" },
       { title: "Enrollment", href: "/students/enrollment" },
       { title: "ID Cards", href: "/students/id-cards" },
       { title: "Academic Records", href: "/students/records" },
