@@ -10,6 +10,8 @@ import LandingPage from "./pages/LandingPage";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
+import AdmissionForm from "./pages/AdmissionForm";
+import ExamManagement from "./pages/ExamManagement";
 import StudentDetail from "./pages/StudentDetail";
 import Attendance from "./pages/Attendance";
 import Fees from "./pages/Fees";
