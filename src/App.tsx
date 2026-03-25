@@ -10,6 +10,8 @@ import LandingPage from "./pages/LandingPage";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
+import AdmissionForm from "./pages/AdmissionForm";
+import ExamManagement from "./pages/ExamManagement";
 import StudentDetail from "./pages/StudentDetail";
 import Attendance from "./pages/Attendance";
 import Fees from "./pages/Fees";
@@ -78,6 +80,11 @@ const App = () => (
               <Route path="/students/:id" element={
                 <ProtectedRoute allowedRoles={['admin', 'teacher']}>
                   <StudentDetail />
+                </ProtectedRoute>
+              } />
+              <Route path="/students/admission" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <AdmissionForm />
                 </ProtectedRoute>
               } />
 
@@ -192,9 +199,24 @@ const App = () => (
               } />
 
               {/* Examinations: admin, teacher, student */}
+              <Route path="/exams/management" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/exams/marks" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/exams/gradebook" element={
+                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
+                  <ExamManagement />
+                </ProtectedRoute>
+              } />
               <Route path="/exams/*" element={
                 <ProtectedRoute allowedRoles={['admin', 'teacher', 'student']}>
-                  <Dashboard />
+                  <ExamManagement />
                 </ProtectedRoute>
               } />
 
