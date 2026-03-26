@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, UserPlus, User, MapPin, Users, GraduationCap } from "lucide-react";
+import { BulkAdmissionImportDialog } from "@/components/students/BulkAdmissionImportDialog";
 
 const admissionSchema = z.object({
   full_name: z.string().min(2, "Name must be at least 2 characters"),
