@@ -56,6 +56,8 @@ export default function Students() {
   const { students, loading, refetch } = useStudents();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
