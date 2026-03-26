@@ -66,10 +66,17 @@ export default function Students() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { toast } = useToast();
 
-  const filteredStudents = students.filter(student =>
-    student.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    student.email?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredStudents = students.filter(student => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = !q ||
+      student.full_name.toLowerCase().includes(q) ||
+      student.email?.toLowerCase().includes(q) ||
+      student.admission_number?.toLowerCase().includes(q) ||
+      student.id.toLowerCase().includes(q);
+    const matchesGrade = gradeFilter === "all" || student.grade === gradeFilter;
+    const matchesStatus = statusFilter === "all" || student.status === statusFilter;
+    return matchesSearch && matchesGrade && matchesStatus;
+  });
 
   const handleGenerateIdCard = (student: Student) => {
     setSelectedStudent(student);
