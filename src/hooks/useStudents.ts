@@ -11,6 +11,7 @@ export interface Student {
   avatar_url: string | null;
   grade?: string;
   section?: string;
+  admission_number?: string;
   status: 'active' | 'inactive';
   attendance_rate?: number;
   enrollments_count?: number;
@@ -26,7 +27,6 @@ export function useStudents() {
     try {
       setLoading(true);
 
-      // Get all student user IDs
       const { data: studentRoles, error: rolesError } = await supabase
         .from('user_roles')
         .select('user_id')
@@ -41,34 +41,23 @@ export function useStudents() {
         return;
       }
 
-      // Get profiles for students
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('*')
-        .in('id', studentUserIds);
+      const [profilesRes, enrollmentsRes, attendanceRes, admissionsRes] = await Promise.all([
+        supabase.from('profiles').select('*').in('id', studentUserIds),
+        supabase.from('course_enrollments').select('user_id').in('user_id', studentUserIds),
+        supabase.from('attendance_records').select('student_id, status').in('student_id', studentUserIds),
+        supabase.from('student_admissions').select('user_id, grade, section, admission_number, status').in('user_id', studentUserIds),
+      ]);
 
-      if (profilesError) throw profilesError;
+      if (profilesRes.error) throw profilesRes.error;
 
-      // Get enrollment counts
-      const { data: enrollments } = await supabase
-        .from('course_enrollments')
-        .select('user_id')
-        .in('user_id', studentUserIds);
-
-      // Get attendance data (using student_id column)
-      const { data: attendance } = await supabase
-        .from('attendance_records')
-        .select('student_id, status')
-        .in('student_id', studentUserIds);
-
-      // Calculate stats for each student
-      const enrichedStudents: Student[] = (profiles || []).map(profile => {
-        const studentEnrollments = enrollments?.filter(e => e.user_id === profile.id) || [];
-        const studentAttendance = attendance?.filter(a => a.student_id === profile.id) || [];
+      const enrichedStudents: Student[] = (profilesRes.data || []).map(profile => {
+        const studentEnrollments = enrollmentsRes.data?.filter(e => e.user_id === profile.id) || [];
+        const studentAttendance = attendanceRes.data?.filter(a => a.student_id === profile.id) || [];
         const presentCount = studentAttendance.filter(a => a.status === 'present' || a.status === 'late').length;
-        const attendanceRate = studentAttendance.length > 0 
-          ? Math.round((presentCount / studentAttendance.length) * 100) 
+        const attendanceRate = studentAttendance.length > 0
+          ? Math.round((presentCount / studentAttendance.length) * 100)
           : 0;
+        const admission = admissionsRes.data?.find(a => a.user_id === profile.id);
 
         return {
           id: profile.id,
@@ -76,9 +65,12 @@ export function useStudents() {
           full_name: profile.full_name || 'Unknown',
           email: profile.email,
           avatar_url: profile.avatar_url,
-          status: 'active' as const,
+          grade: admission?.grade || undefined,
+          section: admission?.section || undefined,
+          admission_number: admission?.admission_number || undefined,
+          status: (admission?.status === 'inactive' ? 'inactive' : 'active') as 'active' | 'inactive',
           attendance_rate: attendanceRate,
-          enrollments_count: studentEnrollments.length
+          enrollments_count: studentEnrollments.length,
         };
       });
 
@@ -95,27 +87,17 @@ export function useStudents() {
     }
   };
 
-  // Real-time subscription
   useEffect(() => {
     fetchStudents();
 
     const channel = supabase
       .channel('students-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'profiles' },
-        () => fetchStudents()
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_roles' },
-        () => fetchStudents()
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => fetchStudents())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_roles' }, () => fetchStudents())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'student_admissions' }, () => fetchStudents())
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, [user]);
 
   return { students, loading, refetch: fetchStudents };

@@ -155,19 +155,18 @@ export default function Students() {
             />
           </div>
           <div className="flex gap-2">
-            <Select defaultValue="all">
+            <Select value={gradeFilter} onValueChange={setGradeFilter}>
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="Grade" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Grades</SelectItem>
-                <SelectItem value="9">9th Grade</SelectItem>
-                <SelectItem value="10">10th Grade</SelectItem>
-                <SelectItem value="11">11th Grade</SelectItem>
-                <SelectItem value="12">12th Grade</SelectItem>
+                {["1","2","3","4","5","6","7","8","9","10","11","12"].map(g => (
+                  <SelectItem key={g} value={g}>Grade {g}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            <Select defaultValue="all">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -177,9 +176,11 @@ export default function Students() {
                 <SelectItem value="inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon">
-              <Filter className="w-4 h-4" />
-            </Button>
+            {(gradeFilter !== "all" || statusFilter !== "all" || searchQuery) && (
+              <Button variant="outline" size="icon" onClick={() => { setGradeFilter("all"); setStatusFilter("all"); setSearchQuery(""); }}>
+                <Filter className="w-4 h-4" />
+              </Button>
+            )}
           </div>
         </div>
       </div>
