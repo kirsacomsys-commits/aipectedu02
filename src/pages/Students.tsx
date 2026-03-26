@@ -227,9 +227,9 @@ export default function Students() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className="font-mono text-sm">{student.id.slice(0, 8)}</span>
+                    <span className="font-mono text-sm">{student.admission_number || student.id.slice(0, 8)}</span>
                   </TableCell>
-                  <TableCell>-</TableCell>
+                  <TableCell>{student.grade ? `Grade ${student.grade}${student.section ? ` - ${student.section}` : ''}` : '-'}</TableCell>
                   <TableCell>
                     <span
                       className={
