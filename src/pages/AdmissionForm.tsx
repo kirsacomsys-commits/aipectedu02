@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, UserPlus, User, MapPin, Users, GraduationCap } from "lucide-react";
+import { BulkAdmissionImportDialog } from "@/components/students/BulkAdmissionImportDialog";
 
 const admissionSchema = z.object({
   full_name: z.string().min(2, "Name must be at least 2 characters"),
@@ -118,11 +119,12 @@ export default function AdmissionForm() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold">Student Admission Form</h1>
           <p className="text-muted-foreground mt-1">Register a new student with complete details</p>
         </div>
+        <BulkAdmissionImportDialog onSuccess={() => navigate("/students")} />
       </div>
 
       <Form {...form}>

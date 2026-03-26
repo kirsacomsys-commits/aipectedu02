@@ -56,6 +56,8 @@ export default function Students() {
   const { students, loading, refetch } = useStudents();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
@@ -64,10 +66,17 @@ export default function Students() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { toast } = useToast();
 
-  const filteredStudents = students.filter(student =>
-    student.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    student.email?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredStudents = students.filter(student => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = !q ||
+      student.full_name.toLowerCase().includes(q) ||
+      student.email?.toLowerCase().includes(q) ||
+      student.admission_number?.toLowerCase().includes(q) ||
+      student.id.toLowerCase().includes(q);
+    const matchesGrade = gradeFilter === "all" || student.grade === gradeFilter;
+    const matchesStatus = statusFilter === "all" || student.status === statusFilter;
+    return matchesSearch && matchesGrade && matchesStatus;
+  });
 
   const handleGenerateIdCard = (student: Student) => {
     setSelectedStudent(student);
@@ -146,19 +155,18 @@ export default function Students() {
             />
           </div>
           <div className="flex gap-2">
-            <Select defaultValue="all">
+            <Select value={gradeFilter} onValueChange={setGradeFilter}>
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="Grade" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Grades</SelectItem>
-                <SelectItem value="9">9th Grade</SelectItem>
-                <SelectItem value="10">10th Grade</SelectItem>
-                <SelectItem value="11">11th Grade</SelectItem>
-                <SelectItem value="12">12th Grade</SelectItem>
+                {["1","2","3","4","5","6","7","8","9","10","11","12"].map(g => (
+                  <SelectItem key={g} value={g}>Grade {g}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            <Select defaultValue="all">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -168,9 +176,11 @@ export default function Students() {
                 <SelectItem value="inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon">
-              <Filter className="w-4 h-4" />
-            </Button>
+            {(gradeFilter !== "all" || statusFilter !== "all" || searchQuery) && (
+              <Button variant="outline" size="icon" onClick={() => { setGradeFilter("all"); setStatusFilter("all"); setSearchQuery(""); }}>
+                <Filter className="w-4 h-4" />
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -217,9 +227,9 @@ export default function Students() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className="font-mono text-sm">{student.id.slice(0, 8)}</span>
+                    <span className="font-mono text-sm">{student.admission_number || student.id.slice(0, 8)}</span>
                   </TableCell>
-                  <TableCell>-</TableCell>
+                  <TableCell>{student.grade ? `Grade ${student.grade}${student.section ? ` - ${student.section}` : ''}` : '-'}</TableCell>
                   <TableCell>
                     <span
                       className={
