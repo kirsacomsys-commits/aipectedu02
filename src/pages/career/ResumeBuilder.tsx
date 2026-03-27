@@ -34,6 +34,7 @@ interface Education {
 const ResumeBuilder = () => {
   const [activeSection, setActiveSection] = useState("personal");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplate>("modern");
   const { toast } = useToast();
   const [completionScore] = useState(45);
   
