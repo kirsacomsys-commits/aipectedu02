@@ -108,6 +108,99 @@ const ResumeBuilder = () => {
     setSkills(skills.filter(s => s !== skill));
   };
 
+  const downloadPDF = () => {
+    const doc = new jsPDF();
+    let y = 20;
+    const margin = 20;
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const maxWidth = pageWidth - margin * 2;
+
+    // Name
+    doc.setFontSize(22);
+    doc.setFont("helvetica", "bold");
+    doc.text(personalInfo.fullName || "Your Name", pageWidth / 2, y, { align: "center" });
+    y += 8;
+
+    // Contact
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    const contact = [personalInfo.email, personalInfo.phone, personalInfo.linkedin, personalInfo.portfolio].filter(Boolean).join(" | ");
+    doc.text(contact, pageWidth / 2, y, { align: "center" });
+    y += 10;
+
+    const addSection = (title: string) => {
+      if (y > 270) { doc.addPage(); y = 20; }
+      doc.setDrawColor(150);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 6;
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "bold");
+      doc.text(title.toUpperCase(), margin, y);
+      y += 6;
+    };
+
+    // Summary
+    if (personalInfo.summary) {
+      addSection("Professional Summary");
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      const lines = doc.splitTextToSize(personalInfo.summary, maxWidth);
+      doc.text(lines, margin, y);
+      y += lines.length * 5 + 4;
+    }
+
+    // Experience
+    if (experiences.some(e => e.title)) {
+      addSection("Experience");
+      experiences.filter(e => e.title).forEach((exp) => {
+        if (y > 260) { doc.addPage(); y = 20; }
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.text(exp.title, margin, y);
+        doc.setFont("helvetica", "normal");
+        doc.text(exp.duration, pageWidth - margin, y, { align: "right" });
+        y += 5;
+        doc.setFont("helvetica", "italic");
+        doc.text(exp.company, margin, y);
+        y += 5;
+        if (exp.description) {
+          doc.setFont("helvetica", "normal");
+          const descLines = doc.splitTextToSize(exp.description, maxWidth);
+          doc.text(descLines, margin, y);
+          y += descLines.length * 5;
+        }
+        y += 3;
+      });
+    }
+
+    // Education
+    if (education.some(e => e.degree)) {
+      addSection("Education");
+      education.filter(e => e.degree).forEach((edu) => {
+        if (y > 260) { doc.addPage(); y = 20; }
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.text(edu.degree, margin, y);
+        doc.setFont("helvetica", "normal");
+        doc.text(edu.year, pageWidth - margin, y, { align: "right" });
+        y += 5;
+        doc.text(`${edu.institution}${edu.gpa ? ` — GPA: ${edu.gpa}` : ""}`, margin, y);
+        y += 7;
+      });
+    }
+
+    // Skills
+    if (skills.length > 0) {
+      addSection("Skills");
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(skills.join("  •  "), margin, y);
+    }
+
+    doc.save(`${personalInfo.fullName || "resume"}.pdf`);
+    toast({ title: "PDF Downloaded", description: "Your resume has been saved." });
+  };
+
   const tips = [
     { icon: CheckCircle2, text: "Strong action verbs used", type: "success" },
     { icon: CheckCircle2, text: "Contact information complete", type: "success" },
