@@ -33,6 +33,8 @@ interface Education {
 
 const ResumeBuilder = () => {
   const [activeSection, setActiveSection] = useState("personal");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const { toast } = useToast();
   const [completionScore] = useState(45);
   
   const [personalInfo, setPersonalInfo] = useState({
