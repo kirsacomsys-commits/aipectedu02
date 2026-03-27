@@ -11,7 +11,7 @@ import {
   FileText, User, Briefcase, GraduationCap, Award, Code, 
   Plus, Trash2, Download, Eye, CheckCircle2, AlertCircle
 } from "lucide-react";
-import { ResumePreviewDialog } from "@/components/resume/ResumePreviewDialog";
+import { ResumePreviewDialog, type ResumeTemplate } from "@/components/resume/ResumePreviewDialog";
 import { jsPDF } from "jspdf";
 import { useToast } from "@/hooks/use-toast";
 
