@@ -574,6 +574,7 @@ const ResumeBuilder = () => {
       experiences={experiences}
       education={education}
       skills={skills}
+      template={selectedTemplate}
     />
     </>
   );
