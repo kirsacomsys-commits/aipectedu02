@@ -223,11 +223,11 @@ const ResumeBuilder = () => {
                 <CardDescription>Build your professional resume step by step</CardDescription>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
                   <Eye className="h-4 w-4 mr-2" />
                   Preview
                 </Button>
-                <Button size="sm">
+                <Button size="sm" onClick={downloadPDF}>
                   <Download className="h-4 w-4 mr-2" />
                   Download PDF
                 </Button>
