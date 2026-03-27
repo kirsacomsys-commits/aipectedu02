@@ -552,9 +552,15 @@ const ResumeBuilder = () => {
             <CardTitle className="text-lg">Templates</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2">
-            {['Modern', 'Classic', 'Creative', 'Minimal'].map((template) => (
-              <Button key={template} variant="outline" size="sm" className="h-20">
-                {template}
+            {(['modern', 'classic', 'creative', 'minimal'] as ResumeTemplate[]).map((tpl) => (
+              <Button
+                key={tpl}
+                variant={selectedTemplate === tpl ? "default" : "outline"}
+                size="sm"
+                className="h-20 capitalize"
+                onClick={() => setSelectedTemplate(tpl)}
+              >
+                {tpl}
               </Button>
             ))}
           </CardContent>
