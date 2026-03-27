@@ -64,9 +64,9 @@ const App = () => (
               <Route path="/settings/*" element={<Settings />} />
               <Route path="/communication/*" element={<Dashboard />} />
 
-              {/* Student only */}
+              {/* Student & Admin */}
               <Route path="/student-portal" element={
-                <ProtectedRoute allowedRoles={['student']}>
+                <ProtectedRoute allowedRoles={['admin', 'student']}>
                   <StudentPortal />
                 </ProtectedRoute>
               } />
