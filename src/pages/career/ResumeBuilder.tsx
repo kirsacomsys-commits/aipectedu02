@@ -546,6 +546,15 @@ const ResumeBuilder = () => {
           </CardContent>
         </Card>
       </div>
+      </div>
+      <ResumePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        personalInfo={personalInfo}
+        experiences={experiences}
+        education={education}
+        skills={skills}
+      />
     </div>
   );
 };
