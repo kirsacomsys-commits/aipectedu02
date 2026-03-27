@@ -11,7 +11,7 @@ import {
   FileText, User, Briefcase, GraduationCap, Award, Code, 
   Plus, Trash2, Download, Eye, CheckCircle2, AlertCircle
 } from "lucide-react";
-import { ResumePreviewDialog } from "@/components/resume/ResumePreviewDialog";
+import { ResumePreviewDialog, type ResumeTemplate } from "@/components/resume/ResumePreviewDialog";
 import { jsPDF } from "jspdf";
 import { useToast } from "@/hooks/use-toast";
 
@@ -34,6 +34,7 @@ interface Education {
 const ResumeBuilder = () => {
   const [activeSection, setActiveSection] = useState("personal");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplate>("modern");
   const { toast } = useToast();
   const [completionScore] = useState(45);
   
@@ -108,42 +109,54 @@ const ResumeBuilder = () => {
     setSkills(skills.filter(s => s !== skill));
   };
 
+  const pdfColors: Record<ResumeTemplate, { accent: [number, number, number]; text: [number, number, number] }> = {
+    modern: { accent: [37, 99, 235], text: [17, 24, 39] },
+    classic: { accent: [75, 85, 99], text: [17, 24, 39] },
+    creative: { accent: [126, 34, 206], text: [17, 24, 39] },
+    minimal: { accent: [156, 163, 175], text: [55, 65, 81] },
+  };
+
   const downloadPDF = () => {
     const doc = new jsPDF();
+    const colors = pdfColors[selectedTemplate];
     let y = 20;
     const margin = 20;
     const pageWidth = doc.internal.pageSize.getWidth();
     const maxWidth = pageWidth - margin * 2;
 
     // Name
-    doc.setFontSize(22);
-    doc.setFont("helvetica", "bold");
+    doc.setFontSize(selectedTemplate === "minimal" ? 18 : 22);
+    doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+    doc.setTextColor(...colors.text);
     doc.text(personalInfo.fullName || "Your Name", pageWidth / 2, y, { align: "center" });
     y += 8;
 
     // Contact
     doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+    doc.setTextColor(120, 120, 120);
     const contact = [personalInfo.email, personalInfo.phone, personalInfo.linkedin, personalInfo.portfolio].filter(Boolean).join(" | ");
     doc.text(contact, pageWidth / 2, y, { align: "center" });
     y += 10;
 
     const addSection = (title: string) => {
       if (y > 270) { doc.addPage(); y = 20; }
-      doc.setDrawColor(150);
+      doc.setDrawColor(...colors.accent);
       doc.line(margin, y, pageWidth - margin, y);
       y += 6;
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "bold");
+      doc.setFontSize(selectedTemplate === "minimal" ? 9 : 11);
+      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+      doc.setTextColor(...colors.accent);
       doc.text(title.toUpperCase(), margin, y);
       y += 6;
+      doc.setTextColor(...colors.text);
     };
 
     // Summary
     if (personalInfo.summary) {
       addSection("Professional Summary");
       doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
       const lines = doc.splitTextToSize(personalInfo.summary, maxWidth);
       doc.text(lines, margin, y);
       y += lines.length * 5 + 4;
@@ -155,16 +168,16 @@ const ResumeBuilder = () => {
       experiences.filter(e => e.title).forEach((exp) => {
         if (y > 260) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
+        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
         doc.text(exp.title, margin, y);
-        doc.setFont("helvetica", "normal");
+        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
         doc.text(exp.duration, pageWidth - margin, y, { align: "right" });
         y += 5;
-        doc.setFont("helvetica", "italic");
+        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "italic");
         doc.text(exp.company, margin, y);
         y += 5;
         if (exp.description) {
-          doc.setFont("helvetica", "normal");
+          doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
           const descLines = doc.splitTextToSize(exp.description, maxWidth);
           doc.text(descLines, margin, y);
           y += descLines.length * 5;
@@ -179,9 +192,9 @@ const ResumeBuilder = () => {
       education.filter(e => e.degree).forEach((edu) => {
         if (y > 260) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
+        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
         doc.text(edu.degree, margin, y);
-        doc.setFont("helvetica", "normal");
+        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
         doc.text(edu.year, pageWidth - margin, y, { align: "right" });
         y += 5;
         doc.text(`${edu.institution}${edu.gpa ? ` — GPA: ${edu.gpa}` : ""}`, margin, y);
@@ -193,12 +206,12 @@ const ResumeBuilder = () => {
     if (skills.length > 0) {
       addSection("Skills");
       doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
       doc.text(skills.join("  •  "), margin, y);
     }
 
     doc.save(`${personalInfo.fullName || "resume"}.pdf`);
-    toast({ title: "PDF Downloaded", description: "Your resume has been saved." });
+    toast({ title: "PDF Downloaded", description: `Your ${selectedTemplate} resume has been saved.` });
   };
 
   const tips = [
@@ -539,9 +552,15 @@ const ResumeBuilder = () => {
             <CardTitle className="text-lg">Templates</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2">
-            {['Modern', 'Classic', 'Creative', 'Minimal'].map((template) => (
-              <Button key={template} variant="outline" size="sm" className="h-20">
-                {template}
+            {(['modern', 'classic', 'creative', 'minimal'] as ResumeTemplate[]).map((tpl) => (
+              <Button
+                key={tpl}
+                variant={selectedTemplate === tpl ? "default" : "outline"}
+                size="sm"
+                className="h-20 capitalize"
+                onClick={() => setSelectedTemplate(tpl)}
+              >
+                {tpl}
               </Button>
             ))}
           </CardContent>
@@ -555,6 +574,7 @@ const ResumeBuilder = () => {
       experiences={experiences}
       education={education}
       skills={skills}
+      template={selectedTemplate}
     />
     </>
   );
