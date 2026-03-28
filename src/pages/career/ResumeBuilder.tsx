@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,13 +100,17 @@ const ResumeBuilder = () => {
     load();
   }, [user]);
 
+  // Auto-save with debounce
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+
   // Save to database
-  const saveResume = useCallback(async () => {
+  const saveResume = useCallback(async (silent?: boolean) => {
     if (!user) {
-      toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
+      if (!silent) toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
       return;
     }
-    setSaving(true);
+    if (silent) setAutoSaveStatus('saving'); else setSaving(true);
     const payload = {
       user_id: user.id,
       full_name: personalInfo.fullName,
@@ -127,13 +131,28 @@ const ResumeBuilder = () => {
       if (res.data) setResumeId(res.data.id);
     }
 
-    setSaving(false);
-    if (error) {
-      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    if (silent) {
+      setAutoSaveStatus(error ? 'idle' : 'saved');
+      if (!error) setTimeout(() => setAutoSaveStatus('idle'), 2000);
     } else {
-      toast({ title: "Resume saved", description: "Your resume has been saved to your account." });
+      setSaving(false);
+      if (error) {
+        toast({ title: "Save failed", description: error.message, variant: "destructive" });
+      } else {
+        toast({ title: "Resume saved", description: "Your resume has been saved to your account." });
+      }
     }
   }, [user, personalInfo, experiences, education, skills, resumeId, toast]);
+
+  // Auto-save after 3 seconds of inactivity
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    if (!user) return;
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(() => saveResume(true), 3000);
+    return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
+  }, [personalInfo, experiences, education, skills, saveResume, user]);
 
   const completionScore = Math.min(100, [
     personalInfo.fullName ? 15 : 0,
@@ -296,9 +315,11 @@ const ResumeBuilder = () => {
                 <CardDescription>Build your professional resume step by step</CardDescription>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={saveResume} disabled={saving}>
+                <Button variant="outline" size="sm" onClick={() => saveResume()} disabled={saving}>
                   {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                   Save
+                  {autoSaveStatus === 'saving' && <span className="ml-1 text-xs text-muted-foreground">saving...</span>}
+                  {autoSaveStatus === 'saved' && <span className="ml-1 text-xs text-green-500">✓</span>}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
                   <Eye className="h-4 w-4 mr-2" />
