@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,11 +9,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { 
   FileText, User, Briefcase, GraduationCap, Award, Code, 
-  Plus, Trash2, Download, Eye, CheckCircle2, AlertCircle
+  Plus, Trash2, Download, Eye, CheckCircle2, AlertCircle, Save, Loader2
 } from "lucide-react";
 import { ResumePreviewDialog, type ResumeTemplate } from "@/components/resume/ResumePreviewDialog";
 import { jsPDF } from "jspdf";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Experience {
   id: string;
@@ -31,72 +33,127 @@ interface Education {
   gpa: string;
 }
 
+const TEMPLATES: ResumeTemplate[] = ['modern', 'classic', 'creative', 'minimal', 'executive', 'academic'];
+
 const ResumeBuilder = () => {
   const [activeSection, setActiveSection] = useState("personal");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplate>("modern");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [resumeId, setResumeId] = useState<string | null>(null);
   const { toast } = useToast();
-  const [completionScore] = useState(45);
+  const { user } = useAuth();
   
   const [personalInfo, setPersonalInfo] = useState({
-    fullName: "John Doe",
-    email: "john.doe@university.edu",
-    phone: "+1 (555) 123-4567",
-    linkedin: "linkedin.com/in/johndoe",
+    fullName: "",
+    email: "",
+    phone: "",
+    linkedin: "",
     portfolio: "",
-    summary: "Motivated computer science student with a passion for software development and data analysis.",
+    summary: "",
   });
 
-  const [experiences, setExperiences] = useState<Experience[]>([
-    {
-      id: "1",
-      title: "Software Development Intern",
-      company: "Tech Startup Inc.",
-      duration: "Jun 2024 - Aug 2024",
-      description: "Developed React components and REST APIs.",
-    },
-  ]);
-
-  const [education, setEducation] = useState<Education[]>([
-    {
-      id: "1",
-      degree: "Bachelor of Science in Computer Science",
-      institution: "State University",
-      year: "Expected May 2025",
-      gpa: "3.8",
-    },
-  ]);
-
-  const [skills, setSkills] = useState(["JavaScript", "Python", "React", "Node.js", "SQL", "Git"]);
+  const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [education, setEducation] = useState<Education[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
   const [newSkill, setNewSkill] = useState("");
 
-  const addExperience = () => {
-    setExperiences([...experiences, {
-      id: Date.now().toString(),
-      title: "",
-      company: "",
-      duration: "",
-      description: "",
-    }]);
-  };
+  // Load resume from database
+  useEffect(() => {
+    if (!user) { setLoading(false); return; }
+    const load = async () => {
+      const { data } = await supabase
+        .from('resumes')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (data) {
+        setResumeId(data.id);
+        setPersonalInfo({
+          fullName: data.full_name || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          linkedin: "",
+          portfolio: "",
+          summary: data.summary || "",
+        });
+        if (Array.isArray(data.experience) && data.experience.length > 0) {
+          setExperiences(data.experience as unknown as Experience[]);
+        }
+        if (Array.isArray(data.education) && data.education.length > 0) {
+          setEducation(data.education as unknown as Education[]);
+        }
+        if (Array.isArray(data.skills) && data.skills.length > 0) {
+          setSkills(data.skills as unknown as string[]);
+        }
+      } else {
+        // Pre-fill from profile
+        setPersonalInfo(prev => ({
+          ...prev,
+          fullName: user.user_metadata?.full_name || "",
+          email: user.email || "",
+        }));
+      }
+      setLoading(false);
+    };
+    load();
+  }, [user]);
 
-  const removeExperience = (id: string) => {
-    setExperiences(experiences.filter(exp => exp.id !== id));
+  // Save to database
+  const saveResume = useCallback(async () => {
+    if (!user) {
+      toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    const payload = {
+      user_id: user.id,
+      full_name: personalInfo.fullName,
+      email: personalInfo.email,
+      phone: personalInfo.phone,
+      summary: personalInfo.summary,
+      experience: JSON.parse(JSON.stringify(experiences)),
+      education: JSON.parse(JSON.stringify(education)),
+      skills: JSON.parse(JSON.stringify(skills)),
+    };
+
+    let error;
+    if (resumeId) {
+      ({ error } = await supabase.from('resumes').update(payload).eq('id', resumeId));
+    } else {
+      const res = await supabase.from('resumes').insert(payload).select('id').single();
+      error = res.error;
+      if (res.data) setResumeId(res.data.id);
+    }
+
+    setSaving(false);
+    if (error) {
+      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Resume saved", description: "Your resume has been saved to your account." });
+    }
+  }, [user, personalInfo, experiences, education, skills, resumeId, toast]);
+
+  const completionScore = Math.min(100, [
+    personalInfo.fullName ? 15 : 0,
+    personalInfo.email ? 10 : 0,
+    personalInfo.phone ? 10 : 0,
+    personalInfo.summary ? 15 : 0,
+    experiences.some(e => e.title) ? 20 : 0,
+    education.some(e => e.degree) ? 15 : 0,
+    skills.length > 0 ? 15 : 0,
+  ].reduce((a, b) => a + b, 0));
+
+  const addExperience = () => {
+    setExperiences([...experiences, { id: Date.now().toString(), title: "", company: "", duration: "", description: "" }]);
   };
+  const removeExperience = (id: string) => setExperiences(experiences.filter(exp => exp.id !== id));
 
   const addEducation = () => {
-    setEducation([...education, {
-      id: Date.now().toString(),
-      degree: "",
-      institution: "",
-      year: "",
-      gpa: "",
-    }]);
+    setEducation([...education, { id: Date.now().toString(), degree: "", institution: "", year: "", gpa: "" }]);
   };
-
-  const removeEducation = (id: string) => {
-    setEducation(education.filter(edu => edu.id !== id));
-  };
+  const removeEducation = (id: string) => setEducation(education.filter(edu => edu.id !== id));
 
   const addSkill = () => {
     if (newSkill && !skills.includes(newSkill)) {
@@ -104,16 +161,15 @@ const ResumeBuilder = () => {
       setNewSkill("");
     }
   };
-
-  const removeSkill = (skill: string) => {
-    setSkills(skills.filter(s => s !== skill));
-  };
+  const removeSkill = (skill: string) => setSkills(skills.filter(s => s !== skill));
 
   const pdfColors: Record<ResumeTemplate, { accent: [number, number, number]; text: [number, number, number] }> = {
     modern: { accent: [37, 99, 235], text: [17, 24, 39] },
     classic: { accent: [75, 85, 99], text: [17, 24, 39] },
     creative: { accent: [126, 34, 206], text: [17, 24, 39] },
     minimal: { accent: [156, 163, 175], text: [55, 65, 81] },
+    executive: { accent: [20, 60, 80], text: [10, 15, 30] },
+    academic: { accent: [120, 30, 30], text: [30, 20, 20] },
   };
 
   const downloadPDF = () => {
@@ -123,17 +179,17 @@ const ResumeBuilder = () => {
     const margin = 20;
     const pageWidth = doc.internal.pageSize.getWidth();
     const maxWidth = pageWidth - margin * 2;
+    const useSerif = ['classic', 'executive', 'academic'].includes(selectedTemplate);
+    const fontFamily = useSerif ? "times" : "helvetica";
 
-    // Name
     doc.setFontSize(selectedTemplate === "minimal" ? 18 : 22);
-    doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+    doc.setFont(fontFamily, "bold");
     doc.setTextColor(...colors.text);
     doc.text(personalInfo.fullName || "Your Name", pageWidth / 2, y, { align: "center" });
     y += 8;
 
-    // Contact
     doc.setFontSize(9);
-    doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+    doc.setFont(fontFamily, "normal");
     doc.setTextColor(120, 120, 120);
     const contact = [personalInfo.email, personalInfo.phone, personalInfo.linkedin, personalInfo.portfolio].filter(Boolean).join(" | ");
     doc.text(contact, pageWidth / 2, y, { align: "center" });
@@ -145,39 +201,37 @@ const ResumeBuilder = () => {
       doc.line(margin, y, pageWidth - margin, y);
       y += 6;
       doc.setFontSize(selectedTemplate === "minimal" ? 9 : 11);
-      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+      doc.setFont(fontFamily, "bold");
       doc.setTextColor(...colors.accent);
       doc.text(title.toUpperCase(), margin, y);
       y += 6;
       doc.setTextColor(...colors.text);
     };
 
-    // Summary
     if (personalInfo.summary) {
       addSection("Professional Summary");
       doc.setFontSize(10);
-      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+      doc.setFont(fontFamily, "normal");
       const lines = doc.splitTextToSize(personalInfo.summary, maxWidth);
       doc.text(lines, margin, y);
       y += lines.length * 5 + 4;
     }
 
-    // Experience
     if (experiences.some(e => e.title)) {
       addSection("Experience");
       experiences.filter(e => e.title).forEach((exp) => {
         if (y > 260) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+        doc.setFont(fontFamily, "bold");
         doc.text(exp.title, margin, y);
-        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+        doc.setFont(fontFamily, "normal");
         doc.text(exp.duration, pageWidth - margin, y, { align: "right" });
         y += 5;
-        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "italic");
+        doc.setFont(fontFamily, "italic");
         doc.text(exp.company, margin, y);
         y += 5;
         if (exp.description) {
-          doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+          doc.setFont(fontFamily, "normal");
           const descLines = doc.splitTextToSize(exp.description, maxWidth);
           doc.text(descLines, margin, y);
           y += descLines.length * 5;
@@ -186,15 +240,14 @@ const ResumeBuilder = () => {
       });
     }
 
-    // Education
     if (education.some(e => e.degree)) {
       addSection("Education");
       education.filter(e => e.degree).forEach((edu) => {
         if (y > 260) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "bold");
+        doc.setFont(fontFamily, "bold");
         doc.text(edu.degree, margin, y);
-        doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+        doc.setFont(fontFamily, "normal");
         doc.text(edu.year, pageWidth - margin, y, { align: "right" });
         y += 5;
         doc.text(`${edu.institution}${edu.gpa ? ` — GPA: ${edu.gpa}` : ""}`, margin, y);
@@ -202,11 +255,10 @@ const ResumeBuilder = () => {
       });
     }
 
-    // Skills
     if (skills.length > 0) {
       addSection("Skills");
       doc.setFontSize(10);
-      doc.setFont(selectedTemplate === "classic" ? "times" : "helvetica", "normal");
+      doc.setFont(fontFamily, "normal");
       doc.text(skills.join("  •  "), margin, y);
     }
 
@@ -221,10 +273,17 @@ const ResumeBuilder = () => {
     { icon: AlertCircle, text: "Portfolio link recommended", type: "warning" },
   ];
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <>
     <div className="grid lg:grid-cols-3 gap-6">
-      {/* Editor Section */}
       <div className="lg:col-span-2 space-y-6">
         <Card>
           <CardHeader>
@@ -237,6 +296,10 @@ const ResumeBuilder = () => {
                 <CardDescription>Build your professional resume step by step</CardDescription>
               </div>
               <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={saveResume} disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                  Save
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
                   <Eye className="h-4 w-4 mr-2" />
                   Preview
@@ -277,55 +340,28 @@ const ResumeBuilder = () => {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="fullName">Full Name</Label>
-                    <Input
-                      id="fullName"
-                      value={personalInfo.fullName}
-                      onChange={(e) => setPersonalInfo({ ...personalInfo, fullName: e.target.value })}
-                    />
+                    <Input id="fullName" value={personalInfo.fullName} onChange={(e) => setPersonalInfo({ ...personalInfo, fullName: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={personalInfo.email}
-                      onChange={(e) => setPersonalInfo({ ...personalInfo, email: e.target.value })}
-                    />
+                    <Input id="email" type="email" value={personalInfo.email} onChange={(e) => setPersonalInfo({ ...personalInfo, email: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="phone">Phone</Label>
-                    <Input
-                      id="phone"
-                      value={personalInfo.phone}
-                      onChange={(e) => setPersonalInfo({ ...personalInfo, phone: e.target.value })}
-                    />
+                    <Input id="phone" value={personalInfo.phone} onChange={(e) => setPersonalInfo({ ...personalInfo, phone: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="linkedin">LinkedIn</Label>
-                    <Input
-                      id="linkedin"
-                      value={personalInfo.linkedin}
-                      onChange={(e) => setPersonalInfo({ ...personalInfo, linkedin: e.target.value })}
-                    />
+                    <Input id="linkedin" value={personalInfo.linkedin} onChange={(e) => setPersonalInfo({ ...personalInfo, linkedin: e.target.value })} />
                   </div>
                   <div className="space-y-2 sm:col-span-2">
                     <Label htmlFor="portfolio">Portfolio URL</Label>
-                    <Input
-                      id="portfolio"
-                      placeholder="https://yourportfolio.com"
-                      value={personalInfo.portfolio}
-                      onChange={(e) => setPersonalInfo({ ...personalInfo, portfolio: e.target.value })}
-                    />
+                    <Input id="portfolio" placeholder="https://yourportfolio.com" value={personalInfo.portfolio} onChange={(e) => setPersonalInfo({ ...personalInfo, portfolio: e.target.value })} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="summary">Professional Summary</Label>
-                  <Textarea
-                    id="summary"
-                    rows={4}
-                    value={personalInfo.summary}
-                    onChange={(e) => setPersonalInfo({ ...personalInfo, summary: e.target.value })}
-                  />
+                  <Textarea id="summary" rows={4} value={personalInfo.summary} onChange={(e) => setPersonalInfo({ ...personalInfo, summary: e.target.value })} />
                 </div>
               </TabsContent>
 
@@ -342,53 +378,19 @@ const ResumeBuilder = () => {
                       <div className="grid sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label>Job Title</Label>
-                          <Input
-                            value={exp.title}
-                            onChange={(e) => {
-                              const updated = experiences.map(ex =>
-                                ex.id === exp.id ? { ...ex, title: e.target.value } : ex
-                              );
-                              setExperiences(updated);
-                            }}
-                          />
+                          <Input value={exp.title} onChange={(e) => setExperiences(experiences.map(ex => ex.id === exp.id ? { ...ex, title: e.target.value } : ex))} />
                         </div>
                         <div className="space-y-2">
                           <Label>Company</Label>
-                          <Input
-                            value={exp.company}
-                            onChange={(e) => {
-                              const updated = experiences.map(ex =>
-                                ex.id === exp.id ? { ...ex, company: e.target.value } : ex
-                              );
-                              setExperiences(updated);
-                            }}
-                          />
+                          <Input value={exp.company} onChange={(e) => setExperiences(experiences.map(ex => ex.id === exp.id ? { ...ex, company: e.target.value } : ex))} />
                         </div>
                         <div className="space-y-2 sm:col-span-2">
                           <Label>Duration</Label>
-                          <Input
-                            value={exp.duration}
-                            placeholder="e.g., Jun 2024 - Aug 2024"
-                            onChange={(e) => {
-                              const updated = experiences.map(ex =>
-                                ex.id === exp.id ? { ...ex, duration: e.target.value } : ex
-                              );
-                              setExperiences(updated);
-                            }}
-                          />
+                          <Input value={exp.duration} placeholder="e.g., Jun 2024 - Aug 2024" onChange={(e) => setExperiences(experiences.map(ex => ex.id === exp.id ? { ...ex, duration: e.target.value } : ex))} />
                         </div>
                         <div className="space-y-2 sm:col-span-2">
                           <Label>Description</Label>
-                          <Textarea
-                            value={exp.description}
-                            rows={3}
-                            onChange={(e) => {
-                              const updated = experiences.map(ex =>
-                                ex.id === exp.id ? { ...ex, description: e.target.value } : ex
-                              );
-                              setExperiences(updated);
-                            }}
-                          />
+                          <Textarea value={exp.description} rows={3} onChange={(e) => setExperiences(experiences.map(ex => ex.id === exp.id ? { ...ex, description: e.target.value } : ex))} />
                         </div>
                       </div>
                     </CardContent>
@@ -413,51 +415,19 @@ const ResumeBuilder = () => {
                       <div className="grid sm:grid-cols-2 gap-4">
                         <div className="space-y-2 sm:col-span-2">
                           <Label>Degree</Label>
-                          <Input
-                            value={edu.degree}
-                            onChange={(e) => {
-                              const updated = education.map(ed =>
-                                ed.id === edu.id ? { ...ed, degree: e.target.value } : ed
-                              );
-                              setEducation(updated);
-                            }}
-                          />
+                          <Input value={edu.degree} onChange={(e) => setEducation(education.map(ed => ed.id === edu.id ? { ...ed, degree: e.target.value } : ed))} />
                         </div>
                         <div className="space-y-2">
                           <Label>Institution</Label>
-                          <Input
-                            value={edu.institution}
-                            onChange={(e) => {
-                              const updated = education.map(ed =>
-                                ed.id === edu.id ? { ...ed, institution: e.target.value } : ed
-                              );
-                              setEducation(updated);
-                            }}
-                          />
+                          <Input value={edu.institution} onChange={(e) => setEducation(education.map(ed => ed.id === edu.id ? { ...ed, institution: e.target.value } : ed))} />
                         </div>
                         <div className="space-y-2">
                           <Label>Year</Label>
-                          <Input
-                            value={edu.year}
-                            onChange={(e) => {
-                              const updated = education.map(ed =>
-                                ed.id === edu.id ? { ...ed, year: e.target.value } : ed
-                              );
-                              setEducation(updated);
-                            }}
-                          />
+                          <Input value={edu.year} onChange={(e) => setEducation(education.map(ed => ed.id === edu.id ? { ...ed, year: e.target.value } : ed))} />
                         </div>
                         <div className="space-y-2">
                           <Label>GPA</Label>
-                          <Input
-                            value={edu.gpa}
-                            onChange={(e) => {
-                              const updated = education.map(ed =>
-                                ed.id === edu.id ? { ...ed, gpa: e.target.value } : ed
-                              );
-                              setEducation(updated);
-                            }}
-                          />
+                          <Input value={edu.gpa} onChange={(e) => setEducation(education.map(ed => ed.id === edu.id ? { ...ed, gpa: e.target.value } : ed))} />
                         </div>
                       </div>
                     </CardContent>
@@ -471,24 +441,12 @@ const ResumeBuilder = () => {
 
               <TabsContent value="skills" className="space-y-4">
                 <div className="flex gap-2">
-                  <Input
-                    placeholder="Add a skill..."
-                    value={newSkill}
-                    onChange={(e) => setNewSkill(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && addSkill()}
-                  />
-                  <Button onClick={addSkill}>
-                    <Plus className="h-4 w-4" />
-                  </Button>
+                  <Input placeholder="Add a skill..." value={newSkill} onChange={(e) => setNewSkill(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addSkill()} />
+                  <Button onClick={addSkill}><Plus className="h-4 w-4" /></Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {skills.map((skill) => (
-                    <Badge
-                      key={skill}
-                      variant="secondary"
-                      className="px-3 py-1 cursor-pointer hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                      onClick={() => removeSkill(skill)}
-                    >
+                    <Badge key={skill} variant="secondary" className="px-3 py-1 cursor-pointer hover:bg-destructive hover:text-destructive-foreground transition-colors" onClick={() => removeSkill(skill)}>
                       {skill}
                       <Trash2 className="h-3 w-3 ml-2" />
                     </Badge>
@@ -552,7 +510,7 @@ const ResumeBuilder = () => {
             <CardTitle className="text-lg">Templates</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2">
-            {(['modern', 'classic', 'creative', 'minimal'] as ResumeTemplate[]).map((tpl) => (
+            {TEMPLATES.map((tpl) => (
               <Button
                 key={tpl}
                 variant={selectedTemplate === tpl ? "default" : "outline"}
