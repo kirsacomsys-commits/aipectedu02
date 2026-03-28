@@ -100,8 +100,12 @@ const ResumeBuilder = () => {
     load();
   }, [user]);
 
+  // Auto-save with debounce
+  const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+
   // Save to database
-  const saveResume = useCallback(async () => {
+  const saveResume = useCallback(async (silent = false) => {
     if (!user) {
       toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
       return;
