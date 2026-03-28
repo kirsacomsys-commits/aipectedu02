@@ -105,12 +105,12 @@ const ResumeBuilder = () => {
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   // Save to database
-  const saveResume = useCallback(async (silent = false) => {
+  const saveResume = useCallback(async (silent?: boolean) => {
     if (!user) {
-      toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
+      if (!silent) toast({ title: "Please sign in", description: "You need to be logged in to save.", variant: "destructive" });
       return;
     }
-    setSaving(true);
+    if (silent) setAutoSaveStatus('saving'); else setSaving(true);
     const payload = {
       user_id: user.id,
       full_name: personalInfo.fullName,
@@ -131,11 +131,16 @@ const ResumeBuilder = () => {
       if (res.data) setResumeId(res.data.id);
     }
 
-    setSaving(false);
-    if (error) {
-      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    if (silent) {
+      setAutoSaveStatus(error ? 'idle' : 'saved');
+      if (!error) setTimeout(() => setAutoSaveStatus('idle'), 2000);
     } else {
-      toast({ title: "Resume saved", description: "Your resume has been saved to your account." });
+      setSaving(false);
+      if (error) {
+        toast({ title: "Save failed", description: error.message, variant: "destructive" });
+      } else {
+        toast({ title: "Resume saved", description: "Your resume has been saved to your account." });
+      }
     }
   }, [user, personalInfo, experiences, education, skills, resumeId, toast]);
 
