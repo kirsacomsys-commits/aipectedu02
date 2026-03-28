@@ -101,7 +101,7 @@ const ResumeBuilder = () => {
   }, [user]);
 
   // Auto-save with debounce
-  const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   // Save to database
