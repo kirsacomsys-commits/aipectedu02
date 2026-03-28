@@ -113,9 +113,9 @@ const ResumeBuilder = () => {
       email: personalInfo.email,
       phone: personalInfo.phone,
       summary: personalInfo.summary,
-      experience: experiences as unknown as Record<string, unknown>[],
-      education: education as unknown as Record<string, unknown>[],
-      skills: skills as unknown as Record<string, unknown>[],
+      experience: JSON.parse(JSON.stringify(experiences)),
+      education: JSON.parse(JSON.stringify(education)),
+      skills: JSON.parse(JSON.stringify(skills)),
     };
 
     let error;
