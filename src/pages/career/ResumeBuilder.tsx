@@ -305,9 +305,11 @@ const ResumeBuilder = () => {
                 <CardDescription>Build your professional resume step by step</CardDescription>
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={saveResume} disabled={saving}>
+                <Button variant="outline" size="sm" onClick={() => saveResume()} disabled={saving}>
                   {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                   Save
+                  {autoSaveStatus === 'saving' && <span className="ml-1 text-xs text-muted-foreground">saving...</span>}
+                  {autoSaveStatus === 'saved' && <span className="ml-1 text-xs text-green-500">✓</span>}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
                   <Eye className="h-4 w-4 mr-2" />
