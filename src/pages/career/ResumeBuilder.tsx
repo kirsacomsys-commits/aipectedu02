@@ -144,6 +144,16 @@ const ResumeBuilder = () => {
     }
   }, [user, personalInfo, experiences, education, skills, resumeId, toast]);
 
+  // Auto-save after 3 seconds of inactivity
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    if (!user) return;
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(() => saveResume(true), 3000);
+    return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
+  }, [personalInfo, experiences, education, skills, saveResume, user]);
+
   const completionScore = Math.min(100, [
     personalInfo.fullName ? 15 : 0,
     personalInfo.email ? 10 : 0,
