@@ -26,7 +26,7 @@ interface Education {
   gpa: string;
 }
 
-export type ResumeTemplate = "modern" | "classic" | "creative" | "minimal";
+export type ResumeTemplate = "modern" | "classic" | "creative" | "minimal" | "executive" | "academic";
 
 const templateStyles: Record<ResumeTemplate, {
   container: string;
@@ -88,6 +88,30 @@ const templateStyles: Record<ResumeTemplate, {
     skillWrapper: "",
     skill: "",
   },
+  executive: {
+    container: "bg-white text-gray-900 p-8 space-y-5 font-serif text-sm border-t-4 border-amber-700",
+    name: "text-3xl font-bold tracking-tight text-amber-900",
+    contact: "text-xs text-amber-700",
+    sectionTitle: "text-xs font-bold uppercase tracking-widest text-amber-800 mb-2 border-b border-amber-300 pb-1",
+    separator: "bg-amber-300",
+    jobTitle: "font-bold text-gray-900",
+    body: "text-gray-800 leading-relaxed",
+    meta: "text-xs text-amber-700",
+    skillWrapper: "flex flex-wrap gap-2",
+    skill: "bg-amber-50 text-amber-900 px-3 py-1 rounded border border-amber-200 text-xs font-medium",
+  },
+  academic: {
+    container: "bg-white text-gray-900 p-8 space-y-5 font-serif text-sm border-l-[6px] border-red-800",
+    name: "text-2xl font-bold tracking-tight text-red-900",
+    contact: "text-xs text-red-700 italic",
+    sectionTitle: "text-sm font-bold text-red-800 mb-2 italic",
+    separator: "bg-red-200",
+    jobTitle: "font-semibold text-gray-900 italic",
+    body: "text-gray-800 leading-relaxed",
+    meta: "text-xs text-red-700",
+    skillWrapper: "flex flex-wrap gap-2",
+    skill: "bg-red-50 text-red-800 px-2 py-0.5 rounded text-xs font-medium border border-red-200",
+  },
 };
 
 interface ResumePreviewDialogProps {
@@ -101,13 +125,7 @@ interface ResumePreviewDialogProps {
 }
 
 export function ResumePreviewDialog({
-  open,
-  onOpenChange,
-  personalInfo,
-  experiences,
-  education,
-  skills,
-  template = "classic",
+  open, onOpenChange, personalInfo, experiences, education, skills, template = "classic",
 }: ResumePreviewDialogProps) {
   const s = templateStyles[template];
 
@@ -118,17 +136,14 @@ export function ResumePreviewDialog({
           <DialogTitle>Resume Preview — {template.charAt(0).toUpperCase() + template.slice(1)}</DialogTitle>
         </DialogHeader>
         <div id="resume-preview" className={s.container}>
-          {/* Header */}
           <div className="text-center space-y-1">
             <h1 className={s.name}>{personalInfo.fullName || "Your Name"}</h1>
             <p className={s.contact}>
               {[personalInfo.email, personalInfo.phone, personalInfo.linkedin, personalInfo.portfolio]
-                .filter(Boolean)
-                .join(" • ")}
+                .filter(Boolean).join(" • ")}
             </p>
           </div>
 
-          {/* Summary */}
           {personalInfo.summary && (
             <>
               <Separator className={s.separator} />
@@ -139,7 +154,6 @@ export function ResumePreviewDialog({
             </>
           )}
 
-          {/* Experience */}
           {experiences.length > 0 && experiences.some(e => e.title) && (
             <>
               <Separator className={s.separator} />
@@ -152,7 +166,7 @@ export function ResumePreviewDialog({
                         <h3 className={s.jobTitle}>{exp.title}</h3>
                         <span className={s.meta}>{exp.duration}</span>
                       </div>
-                      <p className={`${s.meta}`}>{exp.company}</p>
+                      <p className={s.meta}>{exp.company}</p>
                       {exp.description && <p className={`${s.body} mt-1`}>{exp.description}</p>}
                     </div>
                   ))}
@@ -161,7 +175,6 @@ export function ResumePreviewDialog({
             </>
           )}
 
-          {/* Education */}
           {education.length > 0 && education.some(e => e.degree) && (
             <>
               <Separator className={s.separator} />
@@ -182,7 +195,6 @@ export function ResumePreviewDialog({
             </>
           )}
 
-          {/* Skills */}
           {skills.length > 0 && (
             <>
               <Separator className={s.separator} />
