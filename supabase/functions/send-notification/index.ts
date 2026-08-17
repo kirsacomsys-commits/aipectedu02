@@ -17,6 +17,39 @@ interface NotificationRequest {
   };
 }
 
+function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function sanitizeData(input: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(input || {})) {
+    out[key] = typeof value === 'string' ? escapeHtml(value) : value;
+  }
+  return out;
+}
+
+const PRIVILEGED_TYPES = new Set([
+  'grade_update',
+  'attendance_alert',
+  'course_published',
+  'announcement',
+  'fee_reminder',
+  'link_code_generated',
+]);
+
+const jsonResponse = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+
 const handler = async (req: Request): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
@@ -29,7 +62,45 @@ const handler = async (req: Request): Promise<Response> => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { type, user_id, user_email, data, preferences }: NotificationRequest = await req.json();
+    // Authenticate the caller
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: authError } = await authClient.auth.getUser();
+    if (authError || !user) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id);
+    const roles = (roleRows || []).map((r: { role: string }) => r.role);
+    const isStaff = roles.includes("admin") || roles.includes("teacher");
+
+    const body: NotificationRequest = await req.json();
+    const { type, preferences } = body;
+    const rawData = body.data || {};
+    let { user_id, user_email } = body;
+
+    // Only staff may notify other users or arbitrary email addresses
+    if (!isStaff) {
+      if ((user_id && user_id !== user.id) || (user_email && user_email !== user.email)) {
+        return jsonResponse({ error: "Cannot send notifications for other users" }, 403);
+      }
+      if (PRIVILEGED_TYPES.has(type)) {
+        return jsonResponse({ error: "Insufficient permissions" }, 403);
+      }
+      user_id = user.id;
+      user_email = user.email ?? undefined;
+    }
+
+    const data = sanitizeData(rawData);
 
     console.log(`Processing ${type} notification`, { user_id, data, preferences });
 
