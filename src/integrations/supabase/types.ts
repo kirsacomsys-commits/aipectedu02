@@ -1334,6 +1334,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      award_badge_if_earned: { Args: { p_badge_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

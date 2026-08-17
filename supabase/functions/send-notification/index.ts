@@ -17,6 +17,39 @@ interface NotificationRequest {
   };
 }
 
+function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function sanitizeData(input: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(input || {})) {
+    out[key] = typeof value === 'string' ? escapeHtml(value) : value;
+  }
+  return out;
+}
+
+const PRIVILEGED_TYPES = new Set([
+  'grade_update',
+  'attendance_alert',
+  'course_published',
+  'announcement',
+  'fee_reminder',
+  'link_code_generated',
+]);
+
+const jsonResponse = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders },
+  });
+
 const handler = async (req: Request): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
@@ -29,7 +62,45 @@ const handler = async (req: Request): Promise<Response> => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { type, user_id, user_email, data, preferences }: NotificationRequest = await req.json();
+    // Authenticate the caller
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: authError } = await authClient.auth.getUser();
+    if (authError || !user) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id);
+    const roles = (roleRows || []).map((r: { role: string }) => r.role);
+    const isStaff = roles.includes("admin") || roles.includes("teacher");
+
+    const body: NotificationRequest = await req.json();
+    const { type, preferences } = body;
+    const rawData = body.data || {};
+    let { user_id, user_email } = body;
+
+    // Only staff may notify other users or arbitrary email addresses
+    if (!isStaff) {
+      if ((user_id && user_id !== user.id) || (user_email && user_email !== user.email)) {
+        return jsonResponse({ error: "Cannot send notifications for other users" }, 403);
+      }
+      if (PRIVILEGED_TYPES.has(type)) {
+        return jsonResponse({ error: "Insufficient permissions" }, 403);
+      }
+      user_id = user.id;
+      user_email = user.email ?? undefined;
+    }
+
+    const data = sanitizeData(rawData);
 
     console.log(`Processing ${type} notification`, { user_id, data, preferences });
 
@@ -55,7 +126,7 @@ const handler = async (req: Request): Promise<Response> => {
         .single();
       
       email = profile?.email;
-      userName = userName || profile?.full_name;
+      userName = userName || escapeHtml(profile?.full_name);
     }
 
     if (!email) {
@@ -67,7 +138,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     switch (type) {
       case "grade_update":
-        subject = `Grade Update: ${data.assignment_title}`;
+        subject = `Grade Update: ${rawData.assignment_title}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a2e;">Grade Update</h1>
@@ -85,7 +156,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "course_published":
-        subject = `New Course Available: ${data.course_title}`;
+        subject = `New Course Available: ${rawData.course_title}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a2e;">New Course Published!</h1>
@@ -103,7 +174,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "attendance_alert":
-        subject = `Attendance Alert: ${data.student_name}`;
+        subject = `Attendance Alert: ${rawData.student_name}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h1 style="color: #1a1a2e;">Attendance Alert</h1>
@@ -122,7 +193,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "course_completed":
-        subject = `🎉 Congratulations! You've completed ${data.course_title}`;
+        subject = `🎉 Congratulations! You've completed ${rawData.course_title}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -144,7 +215,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "badge_earned":
-        subject = `🏅 You've earned a new badge: ${data.badge_name}`;
+        subject = `🏅 You've earned a new badge: ${rawData.badge_name}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -167,7 +238,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "leaderboard_top":
-        subject = `🏆 You're now #${data.rank} on the leaderboard!`;
+        subject = `🏆 You're now #${rawData.rank} on the leaderboard!`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -189,7 +260,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "event_reminder":
-        subject = `⏰ Reminder: ${data.event_title} is coming up!`;
+        subject = `⏰ Reminder: ${rawData.event_title} is coming up!`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -217,7 +288,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "assignment_due":
-        subject = `📝 Assignment Due Soon: ${data.assignment_title}`;
+        subject = `📝 Assignment Due Soon: ${rawData.assignment_title}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -241,7 +312,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "quiz_available":
-        subject = `📋 New Quiz Available: ${data.quiz_title}`;
+        subject = `📋 New Quiz Available: ${rawData.quiz_title}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -265,7 +336,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "announcement":
-        subject = `📢 ${data.title || 'New Announcement'}`;
+        subject = `📢 ${rawData.title || 'New Announcement'}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -286,7 +357,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "fee_reminder":
-        subject = `💳 Payment Reminder: ${data.fee_type || 'Tuition Fee'}`;
+        subject = `💳 Payment Reminder: ${rawData.fee_type || 'Tuition Fee'}`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">
@@ -310,7 +381,7 @@ const handler = async (req: Request): Promise<Response> => {
         break;
 
       case "link_code_generated":
-        subject = `🔗 ${data.student_name} has shared a link code with you`;
+        subject = `🔗 ${rawData.student_name} has shared a link code with you`;
         htmlContent = `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; border-radius: 12px; text-align: center;">

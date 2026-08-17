@@ -86,13 +86,12 @@ export function useAchievements() {
         }
 
         if (qualifies) {
-          // Award the badge
-          const { error } = await supabase.from('user_badges').insert({
-            user_id: userId,
-            badge_id: badge.id
+          // Award the badge via a server-side verified function
+          const { data: awarded, error } = await supabase.rpc('award_badge_if_earned', {
+            p_badge_id: badge.id
           });
 
-        if (!error) {
+        if (!error && awarded) {
             newBadges.push(badge);
             
             // Show toast notification
