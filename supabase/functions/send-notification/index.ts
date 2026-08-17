@@ -126,7 +126,7 @@ const handler = async (req: Request): Promise<Response> => {
         .single();
       
       email = profile?.email;
-      userName = userName || profile?.full_name;
+      userName = userName || escapeHtml(profile?.full_name);
     }
 
     if (!email) {
